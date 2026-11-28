@@ -109,17 +109,18 @@
   const st = { tests: [], invs: [], qs: [], atts: [], ans: [], sel: null, loaded: false, err: '' };
 
   async function load() {
-    const [t, i, q, a, an] = await Promise.all([
+    const [t, i, q, a, an, ac] = await Promise.all([
       sb.from('rt_tests').select('*'),
       sb.from('rt_invites').select('*').order('created_at', { ascending: false }),
       sb.from('rt_questions').select('*').order('position'),
       sb.from('rt_attempts').select('*').order('started_at', { ascending: false }),
-      sb.from('rt_answers').select('*')
+      sb.from('rt_answers').select('*'),
+      sb.rpc('rt_account_status')
     ]);
     const er = t.error || i.error || q.error || a.error || an.error;
     st.err = er ? (/relation|does not exist|schema cache/i.test(er.message) ? 'SQL' : er.message) : '';
     st.tests = (t.data || []).sort((x, y) => x.kind === y.kind ? 0 : (x.kind === 'manager' ? -1 : 1));
-    st.invs = i.data || []; st.qs = q.data || []; st.atts = a.data || []; st.ans = an.data || []; st.loaded = true;
+    st.invs = i.data || []; st.qs = q.data || []; st.atts = a.data || []; st.ans = an.data || []; st.acc = {}; ((ac && ac.data) || []).forEach(x => { st.acc[x.attempt_id] = x.has_account; }); st.loaded = true;
   }
 
   const curTest = () => st.tests.find(x => x.id === st.sel) || st.tests[0];
@@ -127,6 +128,13 @@
   const linkOf = v => location.origin + location.pathname.replace('index.html', '') + '?test=' + v.token;
   const tag = (txt, c) => `<span style='background:${c};color:#fff;padding:2px 8px;border-radius:99px;font-size:12px'>${txt}</span>`;
   const kindLabel = k => k === 'manager' ? 'manager' : 'ambassadeur';
+  const NL = String.fromCharCode(10);
+  const pad2 = n => String(n).padStart(2, '0');
+  const dstr = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  const tstr = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  const dateLong = d => d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const hourLong = d => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+  const ivInfo = a => a.interview_at ? `📅 Entretien : ${E(dateLong(new Date(a.interview_at)))} à ${E(hourLong(new Date(a.interview_at)))} · ${E(a.interview_place || '')} · ${(st.acc || {})[a.id] ? '✅ RDV confirmé (compte créé)' : '⏳ en attente de confirmation (compte non créé)'}` : '';
   const waLink = (ph, txt) => 'https://wa.me/' + String(ph || '').replace(/[^0-9]/g, '') + (txt ? '?text=' + encodeURIComponent(txt) : '');
 
   function render() {
@@ -150,7 +158,7 @@
       const need = st.ans.some(x => x.attempt_id === a.id && x.score == null);
       const dec = a.decision === 'retained' ? tag('Retenu' + (a.decision_role ? ' · ' + kindLabel(a.decision_role) : ''), '#16a34a') : a.decision === 'rejected' ? tag('Refusé', '#dc2626') : '';
       const u = univName(a.university_id);
-      return `<div class='row' style='align-items:flex-start;cursor:pointer' data-id='${a.id}' onclick='ADG_RT.open(this.dataset.id)'><div><b>${E(a.full_name)}</b><br><small><a href='${waLink(a.phone)}' target='_blank' rel='noopener' onclick='event.stopPropagation()'>💬 ${E(a.phone)}</a>${a.email ? ' · ' + E(a.email) : ''}</small><br><small>${u ? E(u) + ' · ' : ''}${a.status === 'finished' ? 'terminé' : 'en cours'} · ${a.leaves} sortie(s) de page${need ? ' · ✍️ à noter' : ''}</small></div><div style='text-align:right'><b style='font-size:20px'>${a.score == null ? '—' : Math.round(a.score) + '%'}</b><br>${dec}</div></div>`;
+      return `<div class='row' style='align-items:flex-start;cursor:pointer' data-id='${a.id}' onclick='ADG_RT.open(this.dataset.id)'><div><b>${E(a.full_name)}</b><br><small><a href='${waLink(a.phone)}' target='_blank' rel='noopener' onclick='event.stopPropagation()'>💬 ${E(a.phone)}</a>${a.email ? ' · ' + E(a.email) : ''}</small><br><small>${u ? E(u) + ' · ' : ''}${a.status === 'finished' ? 'terminé' : 'en cours'} · ${a.leaves} sortie(s) de page${need ? ' · ✍️ à noter' : ''}</small>${a.interview_at ? `<br><small>${ivInfo(a)}</small>` : ''}</div><div style='text-align:right'><b style='font-size:20px'>${a.score == null ? '—' : Math.round(a.score) + '%'}</b><br>${dec}</div></div>`;
     }).join('') || `<p class='mu'>Aucun candidat pour le moment.</p>`;
     h += `</div><div class='card'><h2>Questions</h2>`;
     h += qs.map((x, i) => `<div class='row' style='align-items:flex-start'><div style='flex:1'><small class='mu'>${i + 1}. ${x.core ? '⭐ ' : ''}${E(x.criterion)} · ${x.kind === 'choice' ? 'choix' : 'texte'} · ${x.points} pts</small><br>${E(x.prompt)}${x.kind === 'choice' ? `<br><small class='mu'>✔ ${E((x.options || [])[x.correct] || '')}</small>` : ''}</div><div style='min-width:84px;text-align:right'><input type='number' min='10' max='900' value='${x.seconds}' style='width:70px' data-id='${x.id}' onchange='ADG_RT.secs(this.dataset.id,this.value)'> s<br><button class='ko' data-id='${x.id}' onclick='ADG_RT.delQ(this.dataset.id)'>🗑</button></div></div>`).join('');
@@ -182,8 +190,10 @@
       const dur = r.late ? 'hors délai' : Math.max(0, Math.round((new Date(r.answered_at) - new Date(r.served_at)) / 1000)) + ' s / ' + q.seconds + ' s';
       return `<div class='row' style='align-items:flex-start'><div style='width:100%'><small class='mu'>${qi + 1}. ${E(q.criterion)} · ${dur}</small><br>${E(q.prompt)}<div style='margin-top:6px'>${ans}</div></div></div>`;
     }).join('');
+    const lastIv = (() => { try { return JSON.parse(localStorage.getItem('adg_rt_iv') || '{}'); } catch (e) { return {}; } })();
+    const ivDt = a.interview_at ? new Date(a.interview_at) : null;
     const btn = (cls, label, d, r, m) => `<button class='${cls}' data-id='${a.id}' data-d='${d}' data-r='${r}' data-m='${m}' onclick='ADG_RT.decideBtn(this)'>${label}</button>`;
-    const html = `<h2>${E(a.full_name)}</h2><p class='mu'><small>${test ? 'Test ' + kindLabel(test.kind) + ' · ' : ''}${E(a.phone)}${a.email ? ' · ' + E(a.email) : ' · pas d\'e-mail'}<br>Score : <b>${a.score == null ? '—' : Math.round(a.score) + '%'}</b> · ${a.leaves} sortie(s) de page</small></p><a class='p' href='${waLink(a.phone)}' target='_blank' rel='noopener' style='display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none;margin:6px 0 10px'>💬 Ouvrir WhatsApp</a>${rows}<span class='lb'>Université d'affectation (managers)</span><select id='rtu'>${uopts}</select><div class='acts' style='flex-wrap:wrap'>${a.email ? btn('ok', '✅ Retenu + e-mail', 'retained', '', '1') : ''}${btn('ok', '✅ Retenu + WhatsApp', 'retained', '', 'w')}${a.email ? btn('ko', '❌ Refusé + e-mail', 'rejected', '', '1') : ''}${btn('ko', '❌ Refusé + WhatsApp', 'rejected', '', 'w')}</div><div class='acts' style='flex-wrap:wrap'>${btn('p', '➕ Manager', 'retained', 'manager', '0')}${btn('p', '➕ Ambassadeur', 'retained', 'ambassador', '0')}</div><p class='mu'><small>Si la personne n'a pas encore de compte, demandez-lui de s'inscrire avec <b>${E(a.email || a.phone)}</b>, puis recliquez sur Manager / Ambassadeur.</small></p><button class='s' style='width:100%;margin-top:6px' data-id='${a.id}' onclick='ADG_RT.reset(this.dataset.id)'>🗑 Supprimer ce candidat définitivement (coordonnées, réponses et lien)</button><button class='s' style='width:100%;margin-top:8px' onclick='closeModal()'>Fermer</button>`;
+    const html = `<h2>${E(a.full_name)}</h2><p class='mu'><small>${test ? 'Test ' + kindLabel(test.kind) + ' · ' : ''}${E(a.phone)}${a.email ? ' · ' + E(a.email) : ' · pas d\'e-mail'}<br>Score : <b>${a.score == null ? '—' : Math.round(a.score) + '%'}</b> · ${a.leaves} sortie(s) de page</small></p>${a.interview_at ? `<p class='mu'><small>${ivInfo(a)}</small></p>` : ''}<a class='p' href='${waLink(a.phone)}' target='_blank' rel='noopener' style='display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none;margin:6px 0 10px'>💬 Ouvrir WhatsApp</a>${rows}<span class='lb'>Université d'affectation (managers)</span><select id='rtu'>${uopts}</select><span class='lb'>Rendez-vous d'entretien (obligatoire pour « Retenu + e-mail / WhatsApp »)</span><input id='ivd' type='date' value='${ivDt ? dstr(ivDt) : ''}'><input id='ivt' type='time' value='${ivDt ? tstr(ivDt) : E(lastIv.t || '')}'><input id='ivp' placeholder='Lieu précis (adresse, repère)' value='${E(a.interview_place || lastIv.p || '')}'><div class='acts' style='flex-wrap:wrap'>${a.email ? btn('ok', '✅ Retenu + e-mail', 'retained', '', '1') : ''}${btn('ok', '✅ Retenu + WhatsApp', 'retained', '', 'w')}${a.email ? btn('ko', '❌ Refusé + e-mail', 'rejected', '', '1') : ''}${btn('ko', '❌ Refusé + WhatsApp', 'rejected', '', 'w')}</div><div class='acts' style='flex-wrap:wrap'>${btn('p', '➕ Manager', 'retained', 'manager', '0')}${btn('p', '➕ Ambassadeur', 'retained', 'ambassador', '0')}</div><p class='mu'><small>Si la personne n'a pas encore de compte, demandez-lui de s'inscrire avec <b>${E(a.email || a.phone)}</b>, puis recliquez sur Manager / Ambassadeur.</small></p><button class='s' style='width:100%;margin-top:6px' data-id='${a.id}' onclick='ADG_RT.reset(this.dataset.id)'>🗑 Supprimer ce candidat définitivement (coordonnées, réponses et lien)</button><button class='s' style='width:100%;margin-top:8px' onclick='closeModal()'>Fermer</button>`;
     if (typeof openModal === 'function') openModal(html); else alert('Fenêtre indisponible');
   }
 
@@ -196,7 +206,8 @@
     T('Note enregistrée'); await load(); paint(); open(attId);
   }
 
-  function mailto(a, decision) {
+  function mailto(a, decision, iv) {
+    if (decision === 'retained' && iv) return 'mailto:' + encodeURIComponent(a.email) + '?subject=' + encodeURIComponent('Answer Digital — Votre entretien du ' + dateLong(iv.at)) + '&body=' + encodeURIComponent(interviewText(a, iv));
     const first = (a.full_name || '').split(' ')[0];
     const test = st.tests.find(x => x.id === a.test_id);
     const role = test ? kindLabel(test.kind) : 'ambassadeur';
@@ -211,7 +222,25 @@
 
   function decideBtn(b) { return decide(b.dataset.id, b.dataset.d, b.dataset.r || null, b.dataset.m); }
 
-  function waMessage(a, decision) {
+  function interviewText(a, iv) {
+    const first = (a.full_name || '').split(' ')[0];
+    const test = st.tests.find(x => x.id === a.test_id);
+    const role = test ? kindLabel(test.kind) : 'ambassadeur';
+    const app = location.origin + location.pathname;
+    return [
+      `Bonjour ${first},`, '',
+      `Félicitations ! À l'issue de notre test de recrutement, votre candidature au poste de ${role} chez Answer Digital a été retenue pour un entretien.`, '',
+      `📅 Date : ${dateLong(iv.at)}`, `🕐 Heure : ${hourLong(iv.at)}`, `📍 Lieu : ${iv.place}`, '',
+      `⏰ Le respect de l'heure est essentiel chez Answer Digital : merci d'être présent(e) à l'heure précise, de préférence quelques minutes à l'avance.`, '',
+      `✅ Pour CONFIRMER ce rendez-vous, créez dès maintenant votre compte sur ADG Ambassadeurs : ${app}`,
+      `Utilisez ${a.email ? `l'adresse e-mail et ` : ''}le numéro WhatsApp indiqués lors du test (${a.phone}). C'est en créant ce compte que vous confirmez votre rendez-vous.`, '',
+      `📄 Après l'entretien, vous aurez besoin, dans votre téléphone, d'une photo de l'une de vos pièces d'identité : passeport, carte d'électeur, carte d'étudiant, carte d'élève (pour les nouveaux diplômés) ou permis de conduire en cours de validité.`, '',
+      `Merci, et à très bientôt.`, `L'équipe Answer Digital`
+    ].join(NL);
+  }
+
+  function waMessage(a, decision, iv) {
+    if (decision === 'retained' && iv) return interviewText(a, iv);
     const first = (a.full_name || '').split(' ')[0];
     const test = st.tests.find(x => x.id === a.test_id);
     const role = test ? kindLabel(test.kind) : 'ambassadeur';
@@ -222,18 +251,26 @@
   }
 
   async function decide(id, decision, role, mail) {
+    let iv = null;
+    if (decision === 'retained' && (mail === '1' || mail === 'w')) {
+      const d = ($q('#ivd') || {}).value, t = ($q('#ivt') || {}).value, p = (($q('#ivp') || {}).value || '').trim();
+      if (!d || !t || p.length < 3) return alert(`Indiquez la date, l'heure et le lieu précis du rendez-vous avant d'envoyer le message.`);
+      iv = { at: new Date(d + 'T' + t), place: p };
+      if (isNaN(iv.at)) return alert('Date ou heure invalide.');
+    }
     let w = null; if (mail === 'w') w = window.open('', '_blank');
     const a = st.atts.find(x => x.id === id); if (!a) return;
     if (decision === 'rejected' && !confirm('Marquer ' + a.full_name + ' comme refusé(e) ?')) { if (w) w.close(); return; }
     const r = await sb.rpc('rt_decide', { p_attempt: id, p_decision: decision, p_role: role, p_univ: ($q('#rtu') || {}).value || null });
     if (r.error && w) w.close();
     if (r.error) return alert(r.error.message);
+    if (iv) { await sb.from('rt_attempts').update({ interview_at: iv.at.toISOString(), interview_place: iv.place }).eq('id', id); try { localStorage.setItem('adg_rt_iv', JSON.stringify({ t: ($q('#ivt') || {}).value, p: iv.place })); } catch (x) { /* ignore */ } }
     const m = { ok: 'Décision enregistrée', applied: role === 'manager' ? 'Manager nommé ✔' : 'Ambassadeur confirmé ✔', pending_signup: 'Enregistré. Pas encore de compte avec cet e-mail : la personne doit s\'inscrire avec ' + (a.email || a.phone) + ', puis recliquez.', univ_has_manager: 'Cette université a déjà un manager.', need_univ: 'Choisissez d\'abord l\'université d\'affectation.', is_admin: 'Ce compte est administrateur.' }[r.data] || 'OK';
     T(m);
     await load(); paint();
     if (typeof closeModal === 'function') closeModal();
-    if (mail === '1') location.href = mailto(a, decision);
-    if (mail === 'w' && w) w.location.href = waLink(a.phone, waMessage(a, decision));
+    if (mail === '1') location.href = mailto(a, decision, iv);
+    if (mail === 'w' && w) w.location.href = waLink(a.phone, waMessage(a, decision, iv));
   }
 
   async function reset(id) {
