@@ -26,29 +26,29 @@
   }
 
   function intro(info) {
-    $q('#app').innerHTML = wrap(`<div class='card'><h2>${E(info.title)}</h2><p><b>${info.count} questions</b> · environ ${Math.ceil(info.seconds / 60)} minutes au total.</p><ul style='padding-left:18px;line-height:1.6'><li>Ce lien est <b>à usage unique</b> : il devient invalide dès que vous commencez.</li><li>Chaque question a <b>son propre chrono</b> : le temps écoulé, la réponse n'est plus acceptée.</li><li>Pas de retour en arrière. Une seule tentative.</li><li>Ne quittez pas la page : chaque sortie est enregistrée.</li><li>Répondez seul(e), avec vos propres mots.</li></ul><form onsubmit='ADG_RT.start(event)' oninput='ADG_RT.saveDraft()' onchange='ADG_RT.saveDraft()' novalidate><input id='rn' placeholder='Nom complet (nom et prénom) *' required autocomplete='name'><input id='rp' type='tel' inputmode='tel' placeholder='Numéro WhatsApp * (ex. 0812345678)' required autocomplete='tel'><input id='re' type='email' placeholder='Adresse e-mail (facultative si vous avez WhatsApp)' autocomplete='email'><p class='mu'><small>* Obligatoire. Sans e-mail, votre numéro WhatsApp suffit.</small></p><p id='rer' class='err'></p><button class='p'>Commencer le test</button></form></div>`);
+    $q('#app').innerHTML = wrap(`<div class='card'><h2>${E(info.title)}</h2><p><b>${info.count} questions</b> · environ ${Math.ceil(info.seconds / 60)} minutes au total.</p><ul style='padding-left:18px;line-height:1.6'><li>Ce lien est <b>à usage unique</b> : il devient invalide dès que vous commencez.</li><li>Chaque question a <b>son propre chrono</b> : le temps écoulé, la réponse n'est plus acceptée.</li><li>Pas de retour en arrière. Une seule tentative.</li><li>Ne quittez pas la page : chaque sortie est enregistrée.</li><li>Répondez seul(e), avec vos propres mots.</li></ul><form onsubmit='ADG_RT.start(event)' oninput='ADG_RT.saveDraft()' onchange='ADG_RT.saveDraft()' novalidate><input id='rn' placeholder='Nom complet (nom et prénom) *' required autocomplete='name'><input id='rp' type='tel' inputmode='tel' placeholder='Numéro WhatsApp * (ex. 0812345678)' required autocomplete='tel'><input id='re' type='email' placeholder='Adresse e-mail (facultative si vous avez WhatsApp)' autocomplete='email'><select id='rs'><option value=''>— Poste pour lequel vous passez le test * —</option>${(info.positions || []).map(p => `<option value='${E(p)}'>${E(p)}</option>`).join('')}</select><p class='mu'><small>* Obligatoire. Sans e-mail, votre numéro WhatsApp suffit.</small></p><p id='rer' class='err'></p><button class='p'>Commencer le test</button></form></div>`);
     restoreDraft();
   }
 
   /* Brouillons : coordonnées et réponses déjà tapées survivent à un rechargement de la page */
   const DK = 'adg_rt_draft_' + Q;
-  function saveDraft() { try { localStorage.setItem(DK, JSON.stringify({ rn: $q('#rn').value, rp: $q('#rp').value, re: $q('#re').value })); } catch (e) { /* ignore */ } }
-  function restoreDraft() { try { const o = JSON.parse(localStorage.getItem(DK) || '{}'); ['rn', 'rp', 're'].forEach(i => { const el = $q('#' + i); if (el && o[i]) el.value = o[i]; }); } catch (e) { /* ignore */ } }
+  function saveDraft() { try { localStorage.setItem(DK, JSON.stringify({ rn: $q('#rn').value, rp: $q('#rp').value, re: $q('#re').value, rs: $q('#rs').value })); } catch (e) { /* ignore */ } }
+  function restoreDraft() { try { const o = JSON.parse(localStorage.getItem(DK) || '{}'); ['rn', 'rp', 're', 'rs'].forEach(i => { const el = $q('#' + i); if (el && o[i]) el.value = o[i]; }); } catch (e) { /* ignore */ } }
   const AK = qid => 'adg_rt_ans_' + Q + '_' + qid;
   function saveAns() { try { if (cur) localStorage.setItem(AK(cur.qid), cur.kind === 'choice' ? String(cur.sel == null ? '' : cur.sel) : ($q('#rta') ? $q('#rta').value : '')); } catch (e) { /* ignore */ } }
 
   async function start(e) {
     e.preventDefault();
     const nm = $q('#rn').value.trim().split(' ').filter(Boolean).join(' '), ph = $q('#rp').value.replace(/[^0-9+]/g, ''), em = $q('#re').value.trim();
-    const bad = !/^[^ ]{2,} [^ ]{2,}/.test(nm) ? 'Entrez votre nom complet (nom et prénom).' : !/^([+][0-9]{8,15}|00[0-9]{8,15}|243[0-9]{9}|0[0-9]{9}|[0-9]{9})$/.test(ph) ? 'Entrez un numéro WhatsApp valide (ex. 0812345678).' : (em && !/^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(em)) ? "Cette adresse e-mail n'est pas valide." : '';
+    const bad = !$q('#rs').value ? 'Choisissez le poste pour lequel vous passez le test.' : !/^[^ ]{2,} [^ ]{2,}/.test(nm) ? 'Entrez votre nom complet (nom et prénom).' : !/^([+][0-9]{8,15}|00[0-9]{8,15}|243[0-9]{9}|0[0-9]{9}|[0-9]{9})$/.test(ph) ? 'Entrez un numéro WhatsApp valide (ex. 0812345678).' : (em && !/^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(em)) ? "Cette adresse e-mail n'est pas valide." : '';
     if (bad) { $q('#rer').textContent = bad; return; }
     const b = e.target.querySelector('button.p'); b.disabled = true;
-    const r = await sb.rpc('rt_begin', { p_token: Q, p_name: $q('#rn').value, p_phone: $q('#rp').value, p_email: $q('#re').value });
+    const r = await sb.rpc('rt_begin', { p_token: Q, p_name: $q('#rn').value, p_phone: $q('#rp').value, p_email: $q('#re').value, p_position: $q('#rs').value });
     if (r.error) {
       const m = r.error.message || '';
       if (/LIEN_INVALIDE/.test(m)) return invalid();
       b.disabled = false;
-      $q('#rer').textContent = /DEJA_PASSE/.test(m) ? 'Un test a déjà été passé avec ce téléphone ou cet e-mail.' : /NOM_INVALIDE/.test(m) ? 'Entrez votre nom complet (nom et prénom).' : /TELEPHONE_INVALIDE/.test(m) ? 'Entrez un numéro WhatsApp valide (ex. 0812345678).' : /EMAIL_INVALIDE/.test(m) ? "Cette adresse e-mail n'est pas valide." : /COORDONNEES/.test(m) ? 'Vérifiez vos informations.' : 'Erreur : ' + m;
+      $q('#rer').textContent = /DEJA_PASSE/.test(m) ? 'Un test a déjà été passé avec ce téléphone ou cet e-mail.' : /POSTE_INVALIDE/.test(m) ? 'Choisissez le poste pour lequel vous passez le test.' : /NOM_INVALIDE/.test(m) ? 'Entrez votre nom complet (nom et prénom).' : /TELEPHONE_INVALIDE/.test(m) ? 'Entrez un numéro WhatsApp valide (ex. 0812345678).' : /EMAIL_INVALIDE/.test(m) ? "Cette adresse e-mail n'est pas valide." : /COORDONNEES/.test(m) ? 'Vérifiez vos informations.' : 'Erreur : ' + m;
       return;
     }
     localStorage.setItem(KEY, r.data);
@@ -147,7 +147,7 @@
     const secs = qs.reduce((a, x) => a + x.seconds, 0);
     const tabs = st.tests.map(x => `<button class='${x.id === t.id ? 'p' : 's'}' data-id='${x.id}' onclick='ADG_RT.pickTest(this.dataset.id)'>${x.kind === 'manager' ? '👔 Manager' : '🤝 Ambassadeur'}</button>`).join('');
     let h = `<div class='acts' style='margin-bottom:10px'>${tabs}</div>`;
-    h += `<div class='card'><h2>${E(t.title)}</h2><p class='mu'><small>${qs.length} questions · ${Math.ceil(secs / 60)} min · ${t.active ? 'ouvert' : 'fermé'}</small></p><div class='acts'><button class='s' onclick='ADG_RT.toggle()'>${t.active ? 'Fermer ce test' : 'Rouvrir ce test'}</button><button class='p' onclick='ADG_RT.generate()'>🎲 Générer de nouvelles questions</button></div><p class='mu'><small>Répartition actuelle : ${qs.filter(x => x.kind === 'choice').length} à choix multiple, ${qs.filter(x => x.kind === 'text').length} rédigées. La génération garde les 2 questions d'ouverture (⭐) et tire une nouvelle série dans la banque ${kindLabel(t.kind)} (environ 30 % à choix, 70 % rédigées).</small></p></div>`;
+    h += `<div class='card'><h2>${E(t.title)}</h2><p class='mu'><small>${qs.length} questions · ${Math.ceil(secs / 60)} min · ${t.active ? 'ouvert' : 'fermé'}</small></p><span class='lb'>Postes disponibles pour ce test (un par ligne : le candidat doit en choisir un pour commencer)</span><textarea id='rtpos'>${E((t.positions || []).join(NL))}</textarea><button class='s' onclick='ADG_RT.savePositions()'>Enregistrer les postes</button><div class='acts' style='margin-top:10px'><button class='s' onclick='ADG_RT.toggle()'>${t.active ? 'Fermer ce test' : 'Rouvrir ce test'}</button><button class='p' onclick='ADG_RT.generate()'>🎲 Générer de nouvelles questions</button></div><p class='mu'><small>Répartition actuelle : ${qs.filter(x => x.kind === 'choice').length} à choix multiple, ${qs.filter(x => x.kind === 'text').length} rédigées. La génération garde les 2 questions d'ouverture (⭐) et tire une nouvelle série dans la banque ${kindLabel(t.kind)} (environ 30 % à choix, 70 % rédigées).</small></p></div>`;
     h += `<div class='card'><h2>Liens à usage unique</h2><p class='mu'><small>Un lien par candidat : il devient caduc dès que le candidat commence le test.</small></p><input id='rtl' placeholder='Destinataire (optionnel, pour vous repérer)'><button class='p' onclick='ADG_RT.newLink()'>➕ Générer et copier un lien</button> <button class='s' onclick='ADG_RT.clearUsed()'>🧹 Effacer les liens utilisés</button>`;
     h += invs.slice(0, 60).map(v => {
       const at = v.attempt_id ? st.atts.find(x => x.id === v.attempt_id) : null;
@@ -158,7 +158,7 @@
       const need = st.ans.some(x => x.attempt_id === a.id && x.score == null);
       const dec = a.decision === 'retained' ? tag('Retenu' + (a.decision_role ? ' · ' + kindLabel(a.decision_role) : ''), '#16a34a') : a.decision === 'rejected' ? tag('Refusé', '#dc2626') : '';
       const u = univName(a.university_id);
-      return `<div class='row' style='align-items:flex-start;cursor:pointer' data-id='${a.id}' onclick='ADG_RT.open(this.dataset.id)'><div><b>${E(a.full_name)}</b><br><small><a href='${waLink(a.phone)}' target='_blank' rel='noopener' onclick='event.stopPropagation()'>💬 ${E(a.phone)}</a>${a.email ? ' · ' + E(a.email) : ''}</small><br><small>${u ? E(u) + ' · ' : ''}${a.status === 'finished' ? 'terminé' : 'en cours'} · ${a.leaves} sortie(s) de page${need ? ' · ✍️ à noter' : ''}</small>${a.interview_at ? `<br><small>${ivInfo(a)}</small>` : ''}</div><div style='text-align:right'><b style='font-size:20px'>${a.score == null ? '—' : Math.round(a.score) + '%'}</b><br>${dec}</div></div>`;
+      return `<div class='row' style='align-items:flex-start;cursor:pointer' data-id='${a.id}' onclick='ADG_RT.open(this.dataset.id)'><div><b>${E(a.full_name)}</b><br><small><a href='${waLink(a.phone)}' target='_blank' rel='noopener' onclick='event.stopPropagation()'>💬 ${E(a.phone)}</a>${a.email ? ' · ' + E(a.email) : ''}</small><br><small>🎯 ${E(a.position || '—')} · ${u ? E(u) + ' · ' : ''}${a.status === 'finished' ? 'terminé' : 'en cours'} · ${a.leaves} sortie(s) de page${need ? ' · ✍️ à noter' : ''}</small>${a.interview_at ? `<br><small>${ivInfo(a)}</small>` : ''}</div><div style='text-align:right'><b style='font-size:20px'>${a.score == null ? '—' : Math.round(a.score) + '%'}</b><br>${dec}</div></div>`;
     }).join('') || `<p class='mu'>Aucun candidat pour le moment.</p>`;
     h += `</div><div class='card'><h2>Questions</h2>`;
     h += qs.map((x, i) => `<div class='row' style='align-items:flex-start'><div style='flex:1'><small class='mu'>${i + 1}. ${x.core ? '⭐ ' : ''}${E(x.criterion)} · ${x.kind === 'choice' ? 'choix' : 'texte'} · ${x.points} pts</small><br>${E(x.prompt)}${x.kind === 'choice' ? `<br><small class='mu'>✔ ${E((x.options || [])[x.correct] || '')}</small>` : ''}</div><div style='min-width:84px;text-align:right'><input type='number' min='10' max='900' value='${x.seconds}' style='width:70px' data-id='${x.id}' onchange='ADG_RT.secs(this.dataset.id,this.value)'> s<br><button class='ko' data-id='${x.id}' onclick='ADG_RT.delQ(this.dataset.id)'>🗑</button></div></div>`).join('');
@@ -193,7 +193,7 @@
     const lastIv = (() => { try { return JSON.parse(localStorage.getItem('adg_rt_iv') || '{}'); } catch (e) { return {}; } })();
     const ivDt = a.interview_at ? new Date(a.interview_at) : null;
     const btn = (cls, label, d, r, m) => `<button class='${cls}' data-id='${a.id}' data-d='${d}' data-r='${r}' data-m='${m}' onclick='ADG_RT.decideBtn(this)'>${label}</button>`;
-    const html = `<h2>${E(a.full_name)}</h2><p class='mu'><small>${test ? 'Test ' + kindLabel(test.kind) + ' · ' : ''}${E(a.phone)}${a.email ? ' · ' + E(a.email) : ' · pas d\'e-mail'}<br>Score : <b>${a.score == null ? '—' : Math.round(a.score) + '%'}</b> · ${a.leaves} sortie(s) de page</small></p>${a.interview_at ? `<p class='mu'><small>${ivInfo(a)}</small></p>` : ''}<a class='p' href='${waLink(a.phone)}' target='_blank' rel='noopener' style='display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none;margin:6px 0 10px'>💬 Ouvrir WhatsApp</a>${rows}<span class='lb'>Université d'affectation (managers)</span><select id='rtu'>${uopts}</select><span class='lb'>Rendez-vous d'entretien (obligatoire pour « Retenu + e-mail / WhatsApp »)</span><input id='ivd' type='date' value='${ivDt ? dstr(ivDt) : ''}'><input id='ivt' type='time' value='${ivDt ? tstr(ivDt) : E(lastIv.t || '')}'><input id='ivp' placeholder='Lieu précis (adresse, repère)' value='${E(a.interview_place || lastIv.p || '')}'><div class='acts' style='flex-wrap:wrap'>${a.email ? btn('ok', '✅ Retenu + e-mail', 'retained', '', '1') : ''}${btn('ok', '✅ Retenu + WhatsApp', 'retained', '', 'w')}${a.email ? btn('ko', '❌ Refusé + e-mail', 'rejected', '', '1') : ''}${btn('ko', '❌ Refusé + WhatsApp', 'rejected', '', 'w')}</div><div class='acts' style='flex-wrap:wrap'>${btn('p', '➕ Manager', 'retained', 'manager', '0')}${btn('p', '➕ Ambassadeur', 'retained', 'ambassador', '0')}</div><p class='mu'><small>Si la personne n'a pas encore de compte, demandez-lui de s'inscrire avec <b>${E(a.email || a.phone)}</b>, puis recliquez sur Manager / Ambassadeur.</small></p><button class='s' style='width:100%;margin-top:6px' data-id='${a.id}' onclick='ADG_RT.reset(this.dataset.id)'>🗑 Supprimer ce candidat définitivement (coordonnées, réponses et lien)</button><button class='s' style='width:100%;margin-top:8px' onclick='closeModal()'>Fermer</button>`;
+    const html = `<h2>${E(a.full_name)}</h2><p class='mu'><small>${test ? 'Test ' + kindLabel(test.kind) + ' · ' : ''}${a.position ? 'Poste : ' + E(a.position) + ' · ' : ''}${E(a.phone)}${a.email ? ' · ' + E(a.email) : ' · pas d\'e-mail'}<br>Score : <b>${a.score == null ? '—' : Math.round(a.score) + '%'}</b> · ${a.leaves} sortie(s) de page</small></p>${a.interview_at ? `<p class='mu'><small>${ivInfo(a)}</small></p>` : ''}<a class='p' href='${waLink(a.phone)}' target='_blank' rel='noopener' style='display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none;margin:6px 0 10px'>💬 Ouvrir WhatsApp</a>${rows}<span class='lb'>Université d'affectation (managers)</span><select id='rtu'>${uopts}</select><span class='lb'>Rendez-vous d'entretien (obligatoire pour « Retenu + e-mail / WhatsApp »)</span><input id='ivd' type='date' value='${ivDt ? dstr(ivDt) : ''}'><input id='ivt' type='time' value='${ivDt ? tstr(ivDt) : E(lastIv.t || '')}'><input id='ivp' placeholder='Lieu précis (adresse, repère)' value='${E(a.interview_place || lastIv.p || '')}'><div class='acts' style='flex-wrap:wrap'>${a.email ? btn('ok', '✅ Retenu + e-mail', 'retained', '', '1') : ''}${btn('ok', '✅ Retenu + WhatsApp', 'retained', '', 'w')}${a.email ? btn('ko', '❌ Refusé + e-mail', 'rejected', '', '1') : ''}${btn('ko', '❌ Refusé + WhatsApp', 'rejected', '', 'w')}</div><div class='acts' style='flex-wrap:wrap'>${btn('p', '➕ Manager', 'retained', 'manager', '0')}${btn('p', '➕ Ambassadeur', 'retained', 'ambassador', '0')}</div><p class='mu'><small>Si la personne n'a pas encore de compte, demandez-lui de s'inscrire avec <b>${E(a.email || a.phone)}</b>, puis recliquez sur Manager / Ambassadeur.</small></p><button class='s' style='width:100%;margin-top:6px' data-id='${a.id}' onclick='ADG_RT.reset(this.dataset.id)'>🗑 Supprimer ce candidat définitivement (coordonnées, réponses et lien)</button><button class='s' style='width:100%;margin-top:8px' onclick='closeModal()'>Fermer</button>`;
     if (typeof openModal === 'function') openModal(html); else alert('Fenêtre indisponible');
   }
 
@@ -225,7 +225,7 @@
   function interviewText(a, iv) {
     const first = (a.full_name || '').split(' ')[0];
     const test = st.tests.find(x => x.id === a.test_id);
-    const role = test ? kindLabel(test.kind) : 'ambassadeur';
+    const role = a.position || (test ? kindLabel(test.kind) : 'ambassadeur');
     const app = location.origin + location.pathname;
     return [
       `Bonjour ${first},`, '',
@@ -283,6 +283,14 @@
   }
 
   function pickTest(id) { st.sel = id; paint(); }
+  async function savePositions() {
+    const t = curTest();
+    const positions = Array.from(new Set((($q('#rtpos') || {}).value || '').split(NL).map(s => s.trim()).filter(Boolean)));
+    if (!positions.length) return alert('Il faut au moins un poste : sans poste disponible, personne ne peut commencer le test.');
+    const r = await sb.from('rt_tests').update({ positions }).eq('id', t.id);
+    if (r.error) return alert(r.error.message);
+    T('Postes enregistrés'); await reload();
+  }
   async function toggle() { const t = curTest(); await sb.from('rt_tests').update({ active: !t.active }).eq('id', t.id); await reload(); }
 
   async function copyText(txt) { try { await navigator.clipboard.writeText(txt); return true; } catch (e) { prompt('Copiez le lien :', txt); return false; } }
@@ -341,6 +349,6 @@
     run, start, pick, submit, saveDraft, saveAns,
     adminHtml: () => '<div id="rtbox">' + (st.loaded ? render() : '<p class="mu">Chargement…</p>') + '</div>',
     adminMount: () => { load().then(paint); },
-    open, generate, clearUsed, gradeBtn, decideBtn, reset, pickTest, toggle, newLink, copyLink, delInv, secs, delQ, addQ
+    open, generate, clearUsed, savePositions, gradeBtn, decideBtn, reset, pickTest, toggle, newLink, copyLink, delInv, secs, delQ, addQ
   };
 })();
