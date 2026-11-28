@@ -10,6 +10,7 @@
     const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
     return (d ? d + ' j ' : '') + (d || h ? h + ' h ' : '') + m + ' min' + (d ? '' : ' ' + x + ' s');
   };
+  const NL = String.fromCharCode(10);
   const waLink = (ph, txt) => 'https://wa.me/' + String(ph || '').replace(/[^0-9]/g, '') + (txt ? '?text=' + encodeURIComponent(txt) : '');
 
   /* ====================== PAGE CANDIDAT ====================== */
@@ -57,7 +58,7 @@
     view = 'form';
     $q('#app').innerHTML = wrap(`<div class='card'><h2>${E(info.title)}</h2><div class='rcb'>⏳ Candidatures ouvertes jusqu'au <b id='rcd'>${E(fmt(info.closes_at))}</b><br><small id='rcl'></small></div>` +
       `<form onsubmit='ADG_RC.submit(event)' oninput='ADG_RC.save()' onchange='ADG_RC.save()' novalidate>` +
-      `<label>Nom *</label><input id='cn' autocomplete='family-name'>` +
+      `<label>Poste pour lequel vous postulez *</label><select id='cs'><option value=''>— Choisissez le poste —</option>${(info.positions || []).map(p => `<option value='${E(p)}'>${E(p)}</option>`).join('')}</select><label>Nom *</label><input id='cn' autocomplete='family-name'>` +
       `<label>Post-nom <small>(facultatif)</small></label><input id='cm'>` +
       `<label>Prénom *</label><input id='cp' autocomplete='given-name'>` +
       `<label>Adresse *</label><input id='ca' autocomplete='street-address' placeholder='Commune, quartier, avenue, n°'>` +
@@ -71,12 +72,12 @@
   }
 
   /* Brouillon : les champs déjà tapés survivent à un rechargement de la page (le fichier CV, lui, doit être rechoisi) */
-  const DK = 'adg_rc_draft_' + QA, DIDS = ['cn', 'cm', 'cp', 'ca', 'cb', 'cw', 'ce'];
+  const DK = 'adg_rc_draft_' + QA, DIDS = ['cs', 'cn', 'cm', 'cp', 'ca', 'cb', 'cw', 'ce'];
   function save() { try { const o = {}; DIDS.forEach(i => { const el = $q('#' + i); if (el) o[i] = el.value; }); localStorage.setItem(DK, JSON.stringify(o)); } catch (e) { /* ignore */ } }
   function restore() { try { const o = JSON.parse(localStorage.getItem(DK) || '{}'); DIDS.forEach(i => { const el = $q('#' + i); if (el && o[i]) el.value = o[i]; }); } catch (e) { /* ignore */ } }
 
   function errMsg(m) {
-    return /NOM_INVALIDE/.test(m) ? 'Entrez votre nom.' : /PRENOM_INVALIDE/.test(m) ? 'Entrez votre prénom.' : /ADRESSE_INVALIDE/.test(m) ? 'Entrez votre adresse complète.' : /DATE_INVALIDE/.test(m) ? 'Entrez une date de naissance valide.' : /TELEPHONE_INVALIDE/.test(m) ? 'Entrez un numéro WhatsApp valide (ex. 0812345678).' : /EMAIL_INVALIDE/.test(m) ? "Cette adresse e-mail n'est pas valide." : /DEJA_CANDIDAT/.test(m) ? 'Une candidature a déjà été envoyée avec ce numéro WhatsApp ou cet e-mail.' : 'Erreur : ' + m;
+    return /POSTE_INVALIDE/.test(m) ? 'Choisissez le poste pour lequel vous postulez.' : /NOM_INVALIDE/.test(m) ? 'Entrez votre nom.' : /PRENOM_INVALIDE/.test(m) ? 'Entrez votre prénom.' : /ADRESSE_INVALIDE/.test(m) ? 'Entrez votre adresse complète.' : /DATE_INVALIDE/.test(m) ? 'Entrez une date de naissance valide.' : /TELEPHONE_INVALIDE/.test(m) ? 'Entrez un numéro WhatsApp valide (ex. 0812345678).' : /EMAIL_INVALIDE/.test(m) ? "Cette adresse e-mail n'est pas valide." : /DEJA_CANDIDAT/.test(m) ? 'Une candidature a déjà été envoyée avec ce numéro WhatsApp ou cet e-mail.' : 'Erreur : ' + m;
   }
 
   async function submit(e) {
@@ -84,10 +85,10 @@
     if (busy) return;
     const v = id => ($q('#' + id).value || '').trim();
     const ph = v('cw').replace(/[^0-9+]/g, ''), em = v('ce'), bd = v('cb'), f = $q('#cv').files[0];
-    const err = v('cn').length < 2 ? 'Entrez votre nom.' : v('cp').length < 2 ? 'Entrez votre prénom.' : v('ca').length < 5 ? 'Entrez votre adresse complète.' : !bd ? 'Entrez votre date de naissance.' : !/^([+][0-9]{8,15}|00[0-9]{8,15}|243[0-9]{9}|0[0-9]{9}|[0-9]{9})$/.test(ph) ? 'Entrez un numéro WhatsApp valide (ex. 0812345678).' : (em && !/^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(em)) ? "Cette adresse e-mail n'est pas valide." : (f && f.size > 5242880) ? 'Le CV dépasse 5 Mo.' : '';
+    const err = !v('cs') ? 'Choisissez le poste pour lequel vous postulez.' : v('cn').length < 2 ? 'Entrez votre nom.' : v('cp').length < 2 ? 'Entrez votre prénom.' : v('ca').length < 5 ? 'Entrez votre adresse complète.' : !bd ? 'Entrez votre date de naissance.' : !/^([+][0-9]{8,15}|00[0-9]{8,15}|243[0-9]{9}|0[0-9]{9}|[0-9]{9})$/.test(ph) ? 'Entrez un numéro WhatsApp valide (ex. 0812345678).' : (em && !/^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(em)) ? "Cette adresse e-mail n'est pas valide." : (f && f.size > 5242880) ? 'Le CV dépasse 5 Mo.' : '';
     if (err) { $q('#cer').textContent = err; return; }
     busy = true; const b = $q('#csb'); b.disabled = true; b.textContent = 'Envoi en cours…'; $q('#cer').textContent = '';
-    const r = await sb.rpc('rc_apply', { p_token: QA, p_last: v('cn'), p_middle: v('cm'), p_first: v('cp'), p_address: v('ca'), p_birth: bd, p_phone: v('cw'), p_email: em });
+    const r = await sb.rpc('rc_apply', { p_token: QA, p_last: v('cn'), p_middle: v('cm'), p_first: v('cp'), p_address: v('ca'), p_birth: bd, p_phone: v('cw'), p_email: em, p_position: v('cs') });
     if (r.error) {
       busy = false;
       const m = r.error.message || '';
@@ -108,12 +109,12 @@
     }
     busy = false;
     try { localStorage.removeItem(DK); } catch (x) { /* ignore */ }
-    done(v('cp'), cvOk);
+    done(v('cp'), cvOk, v('cs'));
   }
 
-  function done(first, cvOk) {
+  function done(first, cvOk, pos) {
     view = 'done';
-    $q('#app').innerHTML = wrap(`<div class='card' style='text-align:center'><h2>✅ Merci ${E(first)} !</h2><p>Votre candidature a bien été reçue. Nous vous contacterons par WhatsApp (et par e-mail si vous en avez indiqué un).</p>` +
+    $q('#app').innerHTML = wrap(`<div class='card' style='text-align:center'><h2>✅ Merci ${E(first)} !</h2><p>Votre candidature au poste de <b>${E(pos)}</b> a bien été reçue. Nous vous contacterons par WhatsApp (et par e-mail si vous en avez indiqué un).</p>` +
       (cvOk === false ? `<p class='mu'>Votre CV n'a pas pu être envoyé : vous pourrez le transmettre lorsque nous vous contacterons.</p>` : '') +
       `<p class='mu'><small>Vous pouvez fermer cette page.</small></p></div>`);
   }
@@ -145,7 +146,7 @@
     return rows.map(a => {
       const s = ST[a.status] || ST.new;
       const mail = a.email ? ` · <a href='mailto:${E(a.email)}' onclick='event.stopPropagation()'>✉ ${E(a.email)}</a>` : '';
-      return `<div class='row' style='align-items:flex-start;cursor:pointer' data-id='${a.id}' onclick='ADG_RC.open(this.dataset.id)'><div style='flex:1'><b>${E(fullName(a))}</b><br><small><a href='${waLink(a.phone)}' target='_blank' rel='noopener' onclick='event.stopPropagation()'>💬 ${E(a.phone)}</a>${mail}</small><br><small class='mu'>${age(a.birth_date)} ans · ${E(a.address)}</small></div><div style='text-align:right'>${tag(s[0], s[1])}<br><small class='mu'>${new Date(a.created_at).toLocaleDateString('fr-FR')}${a.cv_path ? ' · 📄 CV' : ''}</small></div></div>`;
+      return `<div class='row' style='align-items:flex-start;cursor:pointer' data-id='${a.id}' onclick='ADG_RC.open(this.dataset.id)'><div style='flex:1'><b>${E(fullName(a))}</b><br><small><a href='${waLink(a.phone)}' target='_blank' rel='noopener' onclick='event.stopPropagation()'>💬 ${E(a.phone)}</a>${mail}</small><br><small class='mu'>🎯 ${E(a.position || '—')} · ${age(a.birth_date)} ans · ${E(a.address)}</small></div><div style='text-align:right'>${tag(s[0], s[1])}<br><small class='mu'>${new Date(a.created_at).toLocaleDateString('fr-FR')}${a.cv_path ? ' · 📄 CV' : ''}</small></div></div>`;
     }).join('') || `<p class='mu'>Aucune candidature.</p>`;
   }
 
@@ -155,7 +156,7 @@
     const c = cur();
     let h = '';
     if (sc.calls.length > 1) h += `<div class='acts' style='flex-wrap:wrap;margin-bottom:10px'>${sc.calls.slice(0, 8).map(x => `<button class='${c && x.id === c.id ? 'p' : 's'}' data-id='${x.id}' onclick='ADG_RC.pick(this.dataset.id)'>${E(x.title.slice(0, 28))}</button>`).join('')}</div>`;
-    h += `<div class='card'><details ${c ? '' : 'open'}><summary><b>➕ Nouvelle offre / nouveau lien de candidature</b></summary><form onsubmit='ADG_RC.newCall(event)'><input id='rcnt' placeholder='Intitulé de l offre (ex. Ambassadeurs — Kinshasa)'><span class='lb'>Date et heure limite</span><input id='rcnd' type='datetime-local' value='${toLocal(Date.now() + 7 * 86400000)}'><button class='p'>Créer le lien</button></form></details></div>`;
+    h += `<div class='card'><details ${c ? '' : 'open'}><summary><b>➕ Nouvelle offre / nouveau lien de candidature</b></summary><form onsubmit='ADG_RC.newCall(event)'><input id='rcnt' placeholder='Intitulé de l offre (ex. Ambassadeurs — Kinshasa)'><span class='lb'>Postes disponibles (un par ligne : le candidat devra en choisir un)</span><textarea id='rcnp' placeholder='Ambassadeur'></textarea><span class='lb'>Date et heure limite</span><input id='rcnd' type='datetime-local' value='${toLocal(Date.now() + 7 * 86400000)}'><button class='p'>Créer le lien</button></form></details></div>`;
     if (!c) return h;
     sc.sel = c.id;
     const rem = new Date(c.closes_at).getTime() - Date.now();
@@ -165,7 +166,7 @@
       `<input readonly value='${E(linkOf(c))}' onclick='this.select()'><div class='acts'><button class='p' onclick='ADG_RC.copy()'>Copier le lien</button></div>` +
       `<span class='lb'>Date limite (modifiable à tout moment, même si le lien circule déjà)</span><input id='rcdl' type='datetime-local' value='${toLocal(c.closes_at)}'>` +
       `<div class='acts' style='flex-wrap:wrap'><button class='p' onclick='ADG_RC.saveDeadline()'>Enregistrer le délai</button><button class='s' onclick='ADG_RC.addDays(1)'>+1 jour</button><button class='s' onclick='ADG_RC.addDays(7)'>+7 jours</button><button class='ko' onclick='ADG_RC.closeNow()'>⛔ Fermer maintenant</button></div>` +
-      `<button class='s' style='width:100%;margin-top:8px' onclick='ADG_RC.delCall()'>🗑 Supprimer cette offre et toutes ses candidatures</button></div>`;
+      `<span class='lb'>Postes disponibles (un par ligne : le candidat doit en choisir un pour que sa candidature soit envoyée)</span><textarea id='rcpos'>${E((c.positions || []).join(NL))}</textarea><button class='s' onclick='ADG_RC.savePositions()'>Enregistrer les postes</button><button class='s' style='width:100%;margin-top:8px' onclick='ADG_RC.delCall()'>🗑 Supprimer cette offre et toutes ses candidatures</button></div>`;
     const mine = sc.apps.filter(a => a.call_id === c.id);
     const chips = [['all', 'Toutes'], ['new', 'Nouvelles'], ['contacted', 'Contactées'], ['shortlisted', 'Présélectionnées'], ['rejected', 'Refusées']]
       .map(([k, l]) => `<button class='${sc.filter === k ? 'p' : 's'}' data-f='${k}' onclick='ADG_RC.setFilter(this.dataset.f)'>${l} (${k === 'all' ? mine.length : mine.filter(a => a.status === k).length})</button>`).join('');
@@ -187,12 +188,23 @@
     const title = ($q('#rcnt').value || '').trim(), d = new Date($q('#rcnd').value);
     if (title.length < 3) return alert('Donnez un intitulé à l\'offre.');
     if (isNaN(d) || d <= new Date()) return alert('Choisissez une date limite dans le futur.');
-    const r = await sb.from('rc_calls').insert({ title, closes_at: d.toISOString() }).select().single();
+    const positions = Array.from(new Set(($q('#rcnp').value || '').split(NL).map(s => s.trim()).filter(Boolean)));
+    if (!positions.length) return alert('Indiquez au moins un poste disponible (un par ligne).');
+    const r = await sb.from('rc_calls').insert({ title, closes_at: d.toISOString(), positions }).select().single();
     if (r.error) return alert(r.error.message);
     sc.sel = r.data.id;
     const ok = await copyText(linkOf(r.data));
     if (ok) T('Lien créé et copié');
     await reload();
+  }
+
+  async function savePositions() {
+    const c = cur();
+    const positions = Array.from(new Set((($q('#rcpos') || {}).value || '').split(NL).map(s => s.trim()).filter(Boolean)));
+    if (!positions.length) return alert('Il faut au moins un poste : sans poste disponible, personne ne peut postuler.');
+    const r = await sb.from('rc_calls').update({ positions }).eq('id', c.id);
+    if (r.error) return alert(r.error.message);
+    T('Postes enregistrés'); await reload();
   }
 
   async function setDeadline(iso) {
@@ -216,7 +228,7 @@
     sc.sel = null; T('Offre supprimée'); await reload();
   }
 
-  function msgText(a, c) { return `Bonjour ${a.first_name}, merci pour votre candidature à Answer Digital (${c ? c.title : 'recrutement'}). Nous avons bien reçu votre dossier et nous reviendrons vers vous très prochainement. — L'équipe Answer Digital`; }
+  function msgText(a, c) { return `Bonjour ${a.first_name}, merci pour votre candidature au poste de ${a.position || 'votre choix'} chez Answer Digital (${c ? c.title : 'recrutement'}). Nous avons bien reçu votre dossier et nous reviendrons vers vous très prochainement. — L'équipe Answer Digital`; }
   function mailHref(a, c) { return 'mailto:' + encodeURIComponent(a.email) + '?subject=' + encodeURIComponent('Answer Digital — Votre candidature') + '&body=' + encodeURIComponent(msgText(a, c)); }
 
   function open(id) {
@@ -227,7 +239,7 @@
       `<a class='p' href='${waLink(a.phone, msgText(a, c))}' target='_blank' rel='noopener' style='display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none;margin:6px 0'>💬 Écrire sur WhatsApp (${E(a.phone)})</a>` +
       (a.email ? `<a class='s' href='${mailHref(a, c)}' style='display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none;margin:6px 0'>✉ Écrire un e-mail (${E(a.email)})</a>` : `<p class='mu'><small>Pas d'adresse e-mail : contact par WhatsApp uniquement.</small></p>`) +
       (a.cv_path ? `<button class='s' style='width:100%;margin:6px 0' data-id='${a.id}' onclick='ADG_RC.viewCv(this.dataset.id)'>📄 Voir le CV</button>` : `<p class='mu'><small>Aucun CV envoyé.</small></p>`) +
-      `<div class='row'><div><small class='mu'>Nom</small><br>${E(a.last_name)}</div><div><small class='mu'>Post-nom</small><br>${E(a.middle_name || '—')}</div><div><small class='mu'>Prénom</small><br>${E(a.first_name)}</div></div>` +
+      `<div class='row'><div><small class='mu'>Poste visé</small><br><b>${E(a.position || '—')}</b></div></div><div class='row'><div><small class='mu'>Nom</small><br>${E(a.last_name)}</div><div><small class='mu'>Post-nom</small><br>${E(a.middle_name || '—')}</div><div><small class='mu'>Prénom</small><br>${E(a.first_name)}</div></div>` +
       `<div class='row'><div><small class='mu'>Date de naissance</small><br>${E(new Date(a.birth_date).toLocaleDateString('fr-FR'))} (${age(a.birth_date)} ans)</div></div>` +
       `<div class='row'><div><small class='mu'>Adresse</small><br>${E(a.address)}</div></div>` +
       `<span class='lb'>Statut</span><div class='acts' style='flex-wrap:wrap'>${sts}</div>` +
@@ -275,6 +287,6 @@
     run, submit, save,
     adminHtml: () => '<div id="rcbox">' + (sc.loaded ? render() : '<p class="mu">Chargement…</p>') + '</div>',
     adminMount: () => { load().then(paint); },
-    pick, setFilter, setQ, copy, newCall, saveDeadline, addDays, closeNow, delCall, open, setStatus, saveNote, viewCv, delApp
+    pick, setFilter, setQ, savePositions, copy, newCall, saveDeadline, addDays, closeNow, delCall, open, setStatus, saveNote, viewCv, delApp
   };
 })();
