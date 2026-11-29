@@ -20,6 +20,7 @@
 <script src="chat.js"></script>
 <script src="recrutement.js"></script>
 <script src="candidatures.js"></script>
+<script src="groupe.js"></script>
 <style>
 :root{--bg:#f1f5f9;--card:#fff;--tx:#0b1f3c;--mu:#64748b;--nv:#0b1f3c;--ac:#a3e635;--cy:#22d3ee;--on:#0b1f3c;--lk:#0e7490;--bd:#e2e8f0;--ok:#16a34a;--wa:#d97706;--ko:#dc2626}
 @media(prefers-color-scheme:dark){:root{--bg:#07142a;--card:#0e2145;--tx:#e5eaf3;--mu:#93a4c3;--on:#a3e635;--lk:#22d3ee;--bd:#1b3260}}
@@ -501,10 +502,12 @@ function renderAdmin() {
   }
   if (tab === 'rec' && window.ADG_RT) body = ADG_RT.adminHtml();
   if (tab === 'cand' && window.ADG_RC) body = ADG_RC.adminHtml();
+  if (tab === 'grp' && window.ADG_GR) body = ADG_GR.adminHtml();
   $('#app').innerHTML = shell('Admin — Ambassadeurs', body,
-    `<nav>${[['home', '📊 Stats'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Univ.'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '📊 Stats'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Univ.'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
   if (tab === 'rec' && window.ADG_RT) ADG_RT.adminMount();
   if (tab === 'cand' && window.ADG_RC) ADG_RC.adminMount();
+  if (tab === 'grp' && window.ADG_GR) ADG_GR.adminMount();
   if (tab === 'goals') drawTeamGoals(D.team);
   if (tab === 'home') {
     drawChart('c1', { type: 'bar', data: { labels: ms.map(label), datasets: [
