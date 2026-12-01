@@ -898,7 +898,7 @@ async function doDebt(e, id) {
   if (error) return alert(error.message); closeModal(); toast('Dette enregistrée'); await refresh();
 }
 async function repayDebt(id, left) {
-  const v = prompt('Montant remboursé par la personne ($) — maximum ' + usd(left), left); if (v === null) return;
+  const v = prompt('Montant remboursé par la personne (FC) — maximum ' + usd(left), left); if (v === null) return;
   const { error } = await sb.rpc('admin_repay_debt', { p_id: id, p_amount: parseFloat(String(v).replace(',', '.')) }); if (error) return alert(error.message); toast('Remboursement enregistré'); await refresh();
 }
 async function cancelDebt(id) { if (!confirm('Annuler cette dette ? Le reste dû sera effacé.')) return; const { error } = await sb.rpc('admin_cancel_debt', { p_id: id }); if (error) return alert(error.message); toast('Dette annulée'); await refresh(); }
