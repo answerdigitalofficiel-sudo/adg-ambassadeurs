@@ -676,7 +676,7 @@ function renderMgr() {
   const team = D.ambs, active = team.filter(a => a.stage === 'active'), toDo = team.filter(a => a.stage === 'pending' || a.stage === 'review').length;
   const mp = sum(unpaid(D.mled), 'points'), mu = sum(unpaid(D.mled), 'usd'), todayL = D.mled.filter(l => sameDay(l.created_at));
   const rate = D.apps.length ? D.apps.map(a => a.manager_points_per_sale + ' pt' + (a.manager_points_per_sale > 1 ? 's' : '') + ' (' + esc(a.name) + ')').join(', ') : '—';
-  const usdBtn = `<button class="s" onclick="showUsd=!showUsd;renderMgr()">${showUsd ? 'Voir en points' : '💵 Convertir en $'}</button>`;
+  const usdBtn = `<button class="s" onclick="showUsd=!showUsd;renderMgr()">${showUsd ? 'Voir en points' : '💵 Convertir en FC'}</button>`;
   const ms = months(), msum = m => sum(D.mled.filter(l => mk(l.created_at) === m), 'points');
   let body = '';
   if (tab === 'home') body = `${handoverMgrHtml()}${debtWarn(D.debts)}${instrHtml()}<div class="grid"><div class="kpi"><small>Mes points</small><b>${showUsd ? usd(mu) : mp}</b><div style="margin-top:6px">${usdBtn}</div></div>
