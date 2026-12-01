@@ -436,7 +436,7 @@ function renderAdmin() {
   const toDo = D.ambs.filter(a => (a.stage === 'pending' || a.stage === 'review') && !hasMgr(a)).length;
   const actifs = D.ambs.filter(a => a.stage === 'active');
   let body = '';
-  const usdBtn = `<button class="s" onclick="showUsd=!showUsd;renderAdmin()">${showUsd ? 'Voir en points' : '💵 Convertir en $'}</button>`;
+  const usdBtn = `<button class="s" onclick="showUsd=!showUsd;renderAdmin()">${showUsd ? 'Voir en points' : '💵 Convertir en FC'}</button>`;
   if (tab === 'home') {
     const rev = val.reduce((a, s) => a + (+s.amount || 0), 0);
     const viaAmb = val.filter(s => s.ambassador_id).length;
