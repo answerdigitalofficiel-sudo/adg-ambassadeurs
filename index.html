@@ -310,7 +310,7 @@ function renderAmb() {
   const nm = m => D.sales.filter(s => s.status === 'validated' && mk(s.validated_at || s.created_at) === m).length;
   const pend = D.sales.filter(s => s.status === 'pending').length;
   const openReqs = D.reqs.filter(r => r.status === 'open');
-  const usdBtn = `<button class="s" id="usdBtn" onclick="showUsd=!showUsd;renderAmb()">${showUsd ? 'Voir en points' : '💵 Convertir en $'}</button>`;
+  const usdBtn = `<button class="s" id="usdBtn" onclick="showUsd=!showUsd;renderAmb()">${showUsd ? 'Voir en points' : '💵 Convertir en FC'}</button>`;
   let body = '';
   if (tab === 'home') body = `
     ${handoverAmbHtml()}<div class="grid"><div class="kpi"><small>Mes points</small><b>${showUsd ? usd(totalUsd) : total}</b><div style="margin-top:6px">${usdBtn}</div></div>
