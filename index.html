@@ -556,7 +556,7 @@ async function viewKyc(id) {
     <span class="lb">Photo de profil</span>${p ? `<img src="${esc(p)}" alt="">` : '<p class="mu">Introuvable</p>'}
     <span class="lb">Pièce d'identité</span>${d ? `<img src="${esc(d)}" alt="">` : '<p class="mu">Introuvable</p>'}
     ${kycActs(a)}
-    ${ro ? '' : `<button class="s" style="width:100%;margin-top:8px" onclick="setStage('${a.id}','kyc')">↩ Demander un nouveau dossier</button>`}
+    
     <button class="s" style="width:100%;margin-top:8px" onclick="closeModal()">Fermer</button></div>`;
   document.body.appendChild(m);
 }
