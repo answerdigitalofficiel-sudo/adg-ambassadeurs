@@ -538,7 +538,7 @@ async function mgrActiveAny(id, flag) { if (!flag && !confirm('Suspendre ce comp
 async function setStage(id, stage) {
   const { error } = await sb.rpc('mgr_set_stage', { p_user: id, p_stage: stage });
   if (error) return alert(error.message);
-  toast(stage === 'kyc' ? 'Étape 1 validée : l\'ambassadeur peut envoyer son dossier' : stage === 'active' ? 'Ambassadeur activé 🎉' : 'Mis à jour');
+  toast(stage === 'kyc' ? 'Étape 1 validée : l\'ambassadeur peut envoyer son dossier' : stage === 'submitted' ? 'Dossier soumis à l’administration' : stage === 'active' ? 'Ambassadeur activé 🎉' : 'Mis à jour');
   closeModal(); await refresh();
 }
 async function delAmb(id, name) {
