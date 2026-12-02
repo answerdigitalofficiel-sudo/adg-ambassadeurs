@@ -586,7 +586,7 @@ async function refresh() { if (me.role === 'admin') { await loadAdmin(); renderA
 const typing = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
 const sameDay = d => new Date(d).toDateString() === new Date().toDateString();
 const sum = (l, k) => l.reduce((a, x) => a + (+x[k] || 0), 0);
-const stageTxt = { pending: 'Inscription à valider', kyc: 'Dossier à envoyer', review: 'Dossier à vérifier', active: 'Actif' };
+const stageTxt = { pending: 'Inscription à valider', kyc: 'Dossier à envoyer', review: 'Dossier à vérifier', submitted: 'Soumis à l’administration', approved: 'Validé par l’administration — à activer', active: 'Actif' };
 
 /* ---------- Ambassadeurs inscrits avant le 25/11/2026 : accès réservé à la liste blanche ---------- */
 const ADG_CUTOFF = '2026-11-25T15:30:00Z';
