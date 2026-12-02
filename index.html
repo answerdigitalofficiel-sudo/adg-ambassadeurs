@@ -441,7 +441,7 @@ function renderAdmin() {
   const ms = months();
   const pend = D.sales.filter(s => s.status === 'pending').length;
   const val = D.sales.filter(s => s.status === 'validated');
-  const toDo = D.ambs.filter(a => (a.stage === 'pending' || a.stage === 'review') && !hasMgr(a)).length;
+  const toDo = D.ambs.filter(a => (a.stage === 'pending' || a.stage === 'review') && !hasMgr(a)).length + D.ambs.filter(a => a.stage === 'submitted').length + D.cands.length;
   const actifs = D.ambs.filter(a => a.stage === 'active');
   let body = '';
   const usdBtn = `<button class="s" onclick="showUsd=!showUsd;renderAdmin()">${showUsd ? 'Voir en points' : '💵 Convertir en FC'}</button>`;
