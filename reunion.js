@@ -29,7 +29,7 @@
 
   function setFab() {
     if (!allowed()) { fab.style.display = 'none'; return; }
-    fab.style.display = '';
+    fab.style.display = 'block';
     fab.className = (S.cur || S.liveCount) ? 'live' : '';
     fab.innerHTML = S.cur ? '<b>●</b> En réunion' : S.liveCount ? '<b>●</b> Réunion en cours' : '🎥 Salle de réunion';
   }
