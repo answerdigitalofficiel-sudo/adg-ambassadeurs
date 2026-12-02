@@ -227,7 +227,7 @@ async function saveUniv() {
 /* ================= INSCRIPTION AMBASSADEUR : étapes ================= */
 function subSelf() {
   chan = sb.channel('self-' + me.id).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${me.id}` }, () => boot()).subscribe();
-  pollT = setInterval(async () => { const { data } = await sb.from('profiles').select('stage').eq('id', me.id).single(); if (data && data.stage !== me.stage) boot(); }, 20000);
+  pollT = setInterval(async () => { const { data } = await sb.from('profiles').select('stage, role').eq('id', me.id).single(); if (data && (data.stage !== me.stage || data.role !== me.role)) boot(); }, 20000);
 }
 function renderStage() {
   const s = me.stage, n = esc(firstName(me.full_name));
