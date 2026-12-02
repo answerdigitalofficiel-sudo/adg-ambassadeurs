@@ -164,7 +164,8 @@ function showAuth(err = '') {
   authRestore();
 }
 /* Brouillon du formulaire d'inscription : les champs tapés (hors mot de passe) survivent à un rechargement ou à un réaffichage */
-const AUTH_DK = 'adg_auth_draft', AUTH_IDS = ['fn', 'ph', 'un', 'em'];
+const AUTH_DK = 'adg_auth_draft', AUTH_IDS = ['fn', 'ph', 'rr', 'un', 'em'];
+function rrChange() { const r = document.getElementById('rr'), w = document.getElementById('unw'), u = document.getElementById('un'); if (!r || !w) return; const mg = r.value === 'manager'; w.style.display = mg ? 'none' : ''; if (u) u.required = !mg; }
 function authSave() { try { const o = {}; AUTH_IDS.forEach(i => { const el = document.getElementById(i); if (el) o[i] = el.value; }); const old = JSON.parse(localStorage.getItem(AUTH_DK) || '{}'); localStorage.setItem(AUTH_DK, JSON.stringify(Object.assign(old, o))); } catch (e) { /* ignore */ } }
 function authRestore() { try { const o = JSON.parse(localStorage.getItem(AUTH_DK) || '{}'); AUTH_IDS.forEach(i => { const el = document.getElementById(i); if (el && o[i]) el.value = o[i]; }); } catch (e) { /* ignore */ } }
 async function doAuth(e) {
