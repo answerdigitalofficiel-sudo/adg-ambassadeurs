@@ -451,7 +451,7 @@ function renderAdmin() {
     const pts = D.led.reduce((a, l) => a + l.points, 0), pu = D.led.reduce((a, l) => a + (+l.usd || 0), 0);
     body = `<div class="grid"><div class="kpi"><small>Ventes à valider</small><b style="color:var(--wa)">${pend}</b></div><div class="kpi"><small>Ambassadeurs à valider</small><b style="color:var(--wa)">${toDo}</b></div><div class="kpi"><small>Ventes validées</small><b>${val.length}</b></div>
     <div class="kpi"><small>Via ambassadeurs</small><b>${val.length ? Math.round(viaAmb / val.length * 100) : 0}%</b></div><div class="kpi"><small>Ambassadeurs actifs</small><b>${actifs.length}</b></div>
-    <div class="kpi"><small>Montant validé</small><b>${rev}</b></div><div class="kpi"><small>Points distribués</small><b>${showUsd ? usd(pu) : pts}</b><div style="margin-top:6px">${usdBtn}</div></div></div>
+    <div class="kpi"><small>Montant validé</small><b>${usd(rev)}</b></div><div class="kpi"><small>Points distribués</small><b>${showUsd ? usd(pu) : pts}</b><div style="margin-top:6px">${usdBtn}</div></div></div>
     <div class="card" style="margin-top:12px"><h2>Ventes validées / mois</h2><canvas id="c1" height="170"></canvas></div>
     <div class="card"><h2>Classement ambassadeurs (points)</h2><canvas id="c2" height="${Math.max(120, actifs.length * 30)}"></canvas></div>`;
   }
