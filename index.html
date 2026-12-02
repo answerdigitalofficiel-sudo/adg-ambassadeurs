@@ -205,6 +205,9 @@ async function boot() {
 }
 
 /* ---------- Université obligatoire : écran bloquant pour tout ambassadeur qui n'en a pas ---------- */
+function mgrPendingScreen() {
+  $('#app').innerHTML = shell('Bienvenue ' + esc(firstName(me.full_name)), `<div class="card"><h2>⏳ Inscription de manager reçue</h2><p>Merci ${esc(firstName(me.full_name))} ! L’administration examine votre inscription. Une fois validée, elle vous affectera une université. Cet écran s’actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`);
+}
 async function univGate() {
   const { data } = await sb.rpc('list_universities');
   const list = data || [];
