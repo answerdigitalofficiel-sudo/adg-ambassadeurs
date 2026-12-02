@@ -351,7 +351,7 @@ function renderAmb() {
 function reqsHtml() {
   const open = D.reqs.filter(r => r.status === 'open'), done = D.reqs.filter(r => r.status !== 'open');
   const form = r => `<form onsubmit="sendReq(event,'${r.id}')">
-    <div class="box"><small>Application</small><b>${esc(r.apps?.name || '')}</b> · Prix : <b>${esc(r.apps?.price)} ${esc(r.apps?.currency || '$')}</b> <small>(non modifiable)</small></div>
+    <div class="box"><small>Application</small><b>${esc(r.apps?.name || '')}</b> · Prix : <b>${esc(r.apps?.price)} ${esc(r.apps?.currency || 'FC')}</b> <small>(non modifiable)</small></div>
     <div class="box"><small>Ambassadeur (non modifiable)</small><b>${esc(me.full_name)}</b> · <b>${esc(me.referral_code)}</b></div>
     <div class="box"><small>Compte du client</small><b>${esc(r.client_email)}</b></div>
     <input id="rn" placeholder="Nom complet du client" required><input id="rp" type="tel" placeholder="Numéro de téléphone du client" required>
