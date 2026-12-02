@@ -555,7 +555,7 @@ async function viewKyc(id) {
   m.innerHTML = `<div><h2>${esc(a.full_name)}</h2><p class="mu">${esc(a.phone)} · ${esc(a.momo_network || '')} ${esc(a.momo_number || '')}</p>
     <span class="lb">Photo de profil</span>${p ? `<img src="${esc(p)}" alt="">` : '<p class="mu">Introuvable</p>'}
     <span class="lb">Pièce d'identité</span>${d ? `<img src="${esc(d)}" alt="">` : '<p class="mu">Introuvable</p>'}
-    ${ro ? '' : `<button class="p" onclick="setStage('${a.id}','active')">✔ Valider (étape 2) — activer le compte</button>`}
+    ${kycActs(a)}
     ${ro ? '' : `<button class="s" style="width:100%;margin-top:8px" onclick="setStage('${a.id}','kyc')">↩ Demander un nouveau dossier</button>`}
     <button class="s" style="width:100%;margin-top:8px" onclick="closeModal()">Fermer</button></div>`;
   document.body.appendChild(m);
