@@ -548,6 +548,40 @@ async function delAmb(id, name) {
   toast('Compte supprimé'); closeModal(); await refresh();
 }
 function closeModal() { const m = $('#km2'); if (m) m.remove(); }
+function kycActs(a) {
+  const btn = (cls, fn, t) => `<button class="${cls}" style="width:100%;margin-top:8px" onclick="${fn}">${t}</button>`;
+  if (me.role === 'admin') {
+    if (a.stage === 'submitted') return btn('p', `approveAmb('${a.id}')`, '✔ Valider ce dossier') + btn('ko', `refuseAmb('${a.id}')`, '✖ Refuser (avec explication)');
+    if (a.stage === 'review' && !hasMgr(a)) return btn('p', `setStage('${a.id}','active')`, '✔ Valider (étape 2) — activer le compte');
+    return '';
+  }
+  if (a.stage === 'review') return btn('p', `setStage('${a.id}','submitted')`, '📤 Soumettre à l’administration');
+  if (a.stage === 'approved') return btn('p', `setStage('${a.id}','active')`, '✔ Activer l’ambassadeur');
+  return '';
+}
+async function approveAmb(id) {
+  const { error } = await sb.rpc('admin_approve_amb', { p_user: id });
+  if (error) return alert(error.message);
+  toast('Dossier validé : le manager peut activer l’ambassadeur'); closeModal(); await refresh();
+}
+async function refuseAmb(id) {
+  const why = prompt('Motif du refus (obligatoire, l’ambassadeur et son manager le verront) :');
+  if (why === null) return;
+  if (why.trim().length < 3) return alert('Expliquez le motif du refus.');
+  const { error } = await sb.rpc('admin_refuse_amb', { p_user: id, p_reason: why.trim() });
+  if (error) return alert(error.message);
+  toast('Dossier refusé : l’ambassadeur peut le renvoyer'); closeModal(); await refresh();
+}
+async function validateMgr(id) {
+  const { error } = await sb.rpc('admin_validate_manager', { p_user: id });
+  if (error) return alert(error.message);
+  toast('Manager validé : affectez-lui une université'); await refresh();
+}
+async function setMgrUniv(id, v) {
+  const { error } = await sb.rpc('admin_set_manager_university', { p_user: id, p_univ: v || null });
+  if (error) return alert(error.message);
+  toast(v ? 'Université affectée' : 'Manager retiré de son université'); await refresh();
+}
 async function viewKyc(id) {
   const a = D.ambs.find(x => x.id === id); if (!a) return;
   const [p, d] = await Promise.all([signed(a.avatar_path), signed(a.id_doc_path)]); const ro = a.stage === 'active' || (me.role === 'admin' && hasMgr(a));
