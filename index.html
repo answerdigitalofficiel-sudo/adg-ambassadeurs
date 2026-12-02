@@ -196,6 +196,7 @@ async function boot() {
   if (me.role === 'admin') { await loadAdmin(); renderAdmin(); subAdmin(); return; }
   if (adgBanned(me, session.user.email)) return adgBannedScreen();
   if (!me.active) return suspendedScreen();
+  if (me.role === 'ambassador' && me.requested_role === 'manager') { mgrPendingScreen(); subSelf(); return; }
   if (me.role === 'ambassador' && !me.university_id) return univGate();
   if (me.role === 'manager') { await loadMgr(); renderMgr(); subMgr(); return; }
   if (me.stage !== 'active') { renderStage(); subSelf(); return; }
