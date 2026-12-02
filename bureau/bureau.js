@@ -1,0 +1,289 @@
+/* ADG Bureau — organisation interne d'Answer Digital (direction, départements, équipes).
+   Module construit À CÔTÉ de l'application ADG : non branché sur /index.html. Ouvrir /bureau/ pour le tester. */
+(() => {
+const CFG = { URL: 'https://kearpnvypzztnnltmrpp.supabase.co', KEY: 'sb_publishable_whfpzyuXH1Qup_q2h5wPdg_QY9uKqpA' };
+const sb = window.supabase.createClient(CFG.URL, CFG.KEY);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtD = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' }) : '—';
+const fmtT = d => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fc = n => Math.round(+n || 0).toLocaleString('fr-FR') + ' FC';
+const wa = p => 'https://wa.me/' + String(p || '').replace(/\D/g, '');
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+const ROLE = { ceo: 'CEO – Directeur général', assistant: 'Assistant de direction', dept_head: 'Responsable de département', dept_member: 'Membre d\u2019équipe' };
+const KIND = { commercial: 'Commercial & Marketing', finance: 'Administratif & Financier', clientele: 'Clientèle & Assistance', autre: 'Autre' };
+const TKS = { open: 'Nouveau', answered: 'Répondu', contact_later: 'À recontacter', closed: 'Clos' };
+const LOGO = (s = 32) => `<svg width="${s}" height="${s}" viewBox="0 0 325 325" aria-label="Answer Digital">${[[2,0,'#a3e635'],[3,0,'#bef264'],[4,0,'#bef264'],[1,1,'#4ade80'],[2,1,'#a3e635'],[3,1,'#a3e635'],[4,1,'#bef264'],[1,2,'#4ade80'],[2,2,'#4ade80'],[3,2,'#a3e635'],[0,3,'#2dd4bf'],[1,3,'#2dd4bf'],[2,3,'#4ade80'],[0,4,'#22d3ee']].map(([c, r, f]) => `<rect x="${c * 67}" y="${r * 67}" width="58" height="58" rx="13" fill="${f}"/>`).join('')}</svg>`;
+
+let me = null, depts = [], dir = [], settings = { pay_enabled: false }, tab = 'home', sub = null, conv = null, msgs = [], reads = {}, chan = null, pollT = null, flt = {};
+const isDir = () => me && (me.bureau_role === 'ceo' || me.bureau_role === 'assistant');
+const myDept = () => depts.find(d => d.id === me.department_id);
+const myKind = () => (myDept() || {}).kind;
+const hasKind = k => isDir() || myKind() === k;
+const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
+const errT = e => (e && e.message) || 'Une erreur est survenue.';
+const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok); } catch (e) { alert(errT(e)); } };
+function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 5000); }
+async function signed(p) { if (!p) return ''; const { data } = await sb.storage.from('bureau').createSignedUrl(p, 900); return data ? data.signedUrl : ''; }
+async function upload(file, tag) {
+  const { data: { user } } = await sb.auth.getUser(); const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
+  const path = user.id + '/' + tag + '-' + uuid() + '.' + ext;
+  const { error } = await sb.storage.from('bureau').upload(path, file, { contentType: file.type || 'application/octet-stream' });
+  if (error) throw new Error('Envoi du fichier impossible (10 Mo maximum, formats image, PDF ou Word).'); return path;
+}
+
+/* ================= LIEN D'INVITATION ================= */
+const inviteToken = () => new URLSearchParams(location.search).get('invite');
+async function inviteFlow() {
+  const tok = inviteToken(); let info = {};
+  try { info = await rpc('bureau_invite_info', { p_token: tok }); } catch (e) { info = { valid: false }; }
+  if (!info.valid) return screen(`<div class="card"><h2>Lien invalide ou expiré</h2><p>Demandez à la direction ADG de vous envoyer un nouveau lien.</p></div>`);
+  const need = (id, label, v, type = 'text') => `<span class="lb">${label}</span><input id="${id}" type="${type}" value="${esc(v || '')}" required>`;
+  const f = (id, label, acc) => `<span class="lb">${label} *</span><input id="${id}" type="file" accept="${acc}" required>`;
+  screen(`<div class="card"><h2>Bienvenue chez Answer Digital</h2><p>Vous êtes invité(e) comme <b>${esc(ROLE[info.bureau_role])}</b>${info.department ? ' — département <b>' + esc(info.department) + '</b>' : ''}. Complétez les informations ci-dessous : <b>tous les champs sont obligatoires</b>.</p>
+    <form onsubmit="BU.accept(event)">${need('iN', 'Nom complet *', info.full_name)}${need('iE', 'Email *', info.email, 'email')}${need('iP', 'Numéro de téléphone *', info.phone, 'tel')}${need('iA', 'Adresse physique *', info.address)}
+    ${f('iCV', 'CV', '.pdf,.doc,.docx,image/*')}${f('iPh', 'Photo passeport', 'image/*')}${f('iId', 'Pièce d\u2019identité', 'image/*,.pdf')}
+    <span class="lb">Mot de passe * (6 caractères minimum)</span><input id="iW" type="password" minlength="6" required autocomplete="new-password">
+    <label class="chk"><input type="checkbox" id="iX"> J\u2019ai déjà un compte ADG avec cet email (je saisis son mot de passe)</label>
+    <p class="err" id="iErr"></p><button class="p" id="iB">Valider et entrer dans mon espace</button></form></div>`);
+}
+async function accept(e) {
+  e.preventDefault(); const b = $('#iB'), er = $('#iErr'); er.textContent = ''; b.disabled = true; b.textContent = 'Création de votre espace…';
+  try {
+    const email = $('#iE').value.trim().toLowerCase(), pw = $('#iW').value, existing = $('#iX').checked;
+    const r = existing ? await sb.auth.signInWithPassword({ email, password: pw }) : await sb.auth.signUp({ email, password: pw, options: { data: { full_name: $('#iN').value.trim(), bureau_token: inviteToken() } } });
+    if (r.error) throw new Error(/already|registered/i.test(r.error.message) ? 'Cet email a déjà un compte : cochez « J\u2019ai déjà un compte ».' : r.error.message);
+    if (!r.data.session) throw new Error('Compte créé. Vérifiez votre email pour confirmer, puis rouvrez ce lien.');
+    const [cv, ph, id] = await Promise.all([upload($('#iCV').files[0], 'cv'), upload($('#iPh').files[0], 'photo'), upload($('#iId').files[0], 'identite')]);
+    await rpc('bureau_accept_invite', { p_token: inviteToken(), p_name: $('#iN').value, p_email: email, p_phone: $('#iP').value, p_address: $('#iA').value, p_cv: cv, p_photo: ph, p_id: id });
+    history.replaceState(null, '', location.pathname); boot();
+  } catch (x) { er.textContent = errT(x); b.disabled = false; b.textContent = 'Valider et entrer dans mon espace'; }
+}
+
+/* ================= CONNEXION / DÉMARRAGE ================= */
+function screen(html) { $('#app').innerHTML = `<div class="auth"><div class="authbrand">${LOGO(80)}<div class="w1">ADG BUREAU</div><div class="w3">Answer Digital · Technology. Innovation. Solutions.</div></div>${html}</div>`; }
+function loginScreen(err = '') {
+  screen(`<div class="card"><h2 style="text-align:center">Connexion</h2><form onsubmit="BU.login(event)"><input id="lE" type="email" placeholder="Email" required><input id="lW" type="password" placeholder="Mot de passe" required><p class="err">${esc(err)}</p><button class="p">Se connecter</button></form><p class="mu" style="font-size:13px">Pas encore de compte ? Votre accès est créé par la direction ADG : utilisez le lien qu’elle vous a envoyé.</p></div>`);
+}
+async function login(e) { e.preventDefault(); const r = await sb.auth.signInWithPassword({ email: $('#lE').value.trim(), password: $('#lW').value }); if (r.error) return loginScreen(r.error.message); boot(); }
+async function logout() { clearInterval(pollT); if (chan) sb.removeChannel(chan); chan = null; await sb.auth.signOut(); me = null; loginScreen(); }
+async function boot() {
+  if (inviteToken()) { const { data: { session } } = await sb.auth.getSession(); if (!session || !me) return inviteFlow(); }
+  const { data: { session } } = await sb.auth.getSession(); if (!session) return loginScreen();
+  try { await rpc('bureau_ensure_direction'); } catch (e) { /* ignoré si pas administrateur */ }
+  const { data } = await sb.from('bureau_members').select('*').eq('user_id', session.user.id).maybeSingle();
+  if (!data) { await sb.auth.signOut(); return loginScreen('Ce compte n\u2019est pas rattaché à ADG Bureau. Utilisez le lien d\u2019invitation de la direction.'); }
+  if (data.status !== 'active') { await sb.auth.signOut(); return loginScreen('Votre accès à ADG Bureau est suspendu. Contactez la direction.'); }
+  me = data; tab = 'home'; sub = null; conv = null;
+  await loadBase(); render(); subscribe();
+}
+async function loadBase() {
+  const [d, p, s] = await Promise.all([sb.from('bureau_departments').select('*').order('name'), rpc('bureau_directory'), sb.from('bureau_settings').select('*').eq('id', 1).maybeSingle()]);
+  depts = d.data || []; dir = p || []; settings = s.data || settings;
+  await loadMsgs();
+}
+async function loadMsgs() {
+  const [m, r] = await Promise.all([sb.from('bureau_messages').select('*').order('created_at', { ascending: false }).limit(500), sb.from('bureau_reads').select('*')]);
+  msgs = (m.data || []).reverse(); reads = {}; (r.data || []).forEach(x => { reads[x.conv_key] = x.last_read_at; });
+}
+function subscribe() {
+  chan = sb.channel('bu-' + me.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bureau_messages' }, async () => { await loadMsgs(); if (tab === 'msg' || tab === 'dos') render(); else renderNav(); }).subscribe();
+  pollT = setInterval(async () => { await loadMsgs(); if ((tab === 'msg' || tab === 'dos') && !typing()) render(); else renderNav(); }, 20000);
+}
+const typing = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+
+/* ================= COQUILLE ================= */
+const convKey = m => m.department_id ? 'dept:' + m.department_id : 'dm:' + (m.sender_id === me.id ? m.recipient_id : (m.sender_id || 'sys'));
+const unreadCount = () => msgs.filter(m => m.sender_id !== me.id && (!reads[convKey(m)] || new Date(m.created_at) > new Date(reads[convKey(m)]))).length;
+function tabsList() {
+  const t = [['home', '🏠 Accueil']];
+  if (isDir()) t.push(['org', '🏛 Organisation']);
+  if (hasKind('commercial')) t.push(['com', '📈 Commercial']);
+  if (hasKind('finance')) t.push(['fin', '💰 Finances']);
+  if (hasKind('clientele')) t.push(['cli', '🎟 Clientèle']);
+  const u = unreadCount(); t.push(['msg', '💬 Messagerie' + (u ? `<span class="bd">${u}</span>` : '')], ['dos', '🗂 Dossiers']);
+  return t;
+}
+function renderNav() { const n = $('nav'); if (n) n.innerHTML = tabsList().map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="BU.go('${k}')">${l}</button>`).join(''); }
+function go(k) { tab = k; sub = null; render(); }
+async function render() {
+  $('#app').innerHTML = `<header><div class="brand">${LOGO(34)}<div><b>ADG Bureau</b><small>by Answer Digital</small></div></div><div><span class="who">${esc(me.full_name)} · ${esc(ROLE[me.bureau_role])}</span><button onclick="BU.logout()">Déconnexion</button></div></header><nav></nav><main id="bm"></main>`;
+  renderNav(); const m = $('#bm'); m.innerHTML = '<p class="mu">Chargement…</p>';
+  try { m.innerHTML = await ({ home: tHome, org: tOrg, com: tCom, fin: tFin, cli: tCli, msg: tMsg, dos: tDos }[tab])(); } catch (e) { m.innerHTML = `<div class="card"><p class="err">${esc(errT(e))}</p></div>`; }
+  const ml = $('#ml'); if (ml) ml.scrollTop = ml.scrollHeight;
+}
+const person = id => dir.find(p => p.id === id);
+const deptName = id => (depts.find(d => d.id === id) || {}).name || '—';
+
+/* ================= ACCUEIL ================= */
+async function tHome() {
+  const team = dir.filter(p => p.department_id && p.department_id === me.department_id);
+  let h = `<p class="hello">Bonjour ${esc(me.full_name.split(' ')[0])}</p><div class="grid"><div class="kpi"><small>Rôle</small><b style="font-size:16px">${esc(ROLE[me.bureau_role])}</b></div><div class="kpi"><small>Département</small><b style="font-size:16px">${esc(isDir() ? 'Direction ADG' : deptName(me.department_id))}</b></div><div class="kpi"><small>Messages non lus</small><b>${unreadCount()}</b></div></div>`;
+  const sys = msgs.filter(m => m.is_system).slice(-3);
+  if (sys.length) h += `<div class="card"><h2>📨 Message de la direction</h2>${sys.map(m => `<p style="white-space:pre-line;margin:0 0 10px">${esc(m.body)}</p>`).join('')}</div>`;
+  if (!isDir()) h += `<div class="card"><h2>👥 Mon équipe (${team.length})</h2>${team.map(p => `<div class="row"><div><b>${esc(p.full_name)}</b> ${p.bureau_role === 'dept_head' ? '<span class="tag t-validated">Responsable</span>' : ''}<br><small>${esc(p.email)} · <a href="${wa(p.phone)}" target="_blank">${esc(p.phone)}</a></small></div>${p.id !== me.id ? `<button class="s" onclick="BU.openDm('${p.id}')">💬</button>` : ''}</div>`).join('')}</div>`;
+  else h += `<div class="card"><h2>Raccourcis</h2><div class="acts"><button class="s" onclick="BU.go('org')">🏛 Organiser l\u2019entreprise</button><button class="s" onclick="BU.go('msg')">💬 Messagerie</button></div></div>`;
+  return h;
+}
+
+/* ================= ORGANISATION (direction) ================= */
+async function tOrg() {
+  const { data: members } = await sb.from('bureau_members').select('*').order('created_at');
+  const ms = members || [], base = location.origin + location.pathname;
+  const link = t => base + '?invite=' + t;
+  const row = m => `<div class="row" style="align-items:flex-start"><div><b>${esc(m.full_name)}</b> <span class="tag ${m.status === 'active' ? 't-validated' : m.status === 'invited' ? 't-pending' : 't-rejected'}">${m.status === 'active' ? 'Actif' : m.status === 'invited' ? 'Invité' : 'Suspendu'}</span> <small>${esc(ROLE[m.bureau_role])}</small><br><small>${esc(m.email)} ${esc(m.phone)}</small>
+    <div class="acts">${m.status === 'invited' ? `<button class="ok" onclick="BU.copyLink('${m.invite_token}')">🔗 Copier le lien</button><a class="s btn" target="_blank" href="https://wa.me/${String(m.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent('Bienvenue chez Answer Digital. Voici votre lien pour créer votre compte ADG Bureau : ' + link(m.invite_token))}">WhatsApp</a><button class="s" onclick="BU.newLink('${m.id}')">Nouveau lien</button>` : ''}
+    ${m.status !== 'invited' && m.user_id ? `<button class="s" onclick="BU.viewDoc('${m.id}')">Dossier</button>${m.user_id !== me.user_id ? `<button class="${m.status === 'active' ? 'ko' : 'ok'}" onclick="BU.setStatus('${m.id}','${m.status === 'active' ? 'suspended' : 'active'}')">${m.status === 'active' ? 'Suspendre' : 'Réactiver'}</button>` : ''}` : ''}</div></div></div>`;
+  const dsel = `<select id="vD">${depts.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>`;
+  window.__ms = ms;
+  return `<p class="hello">Organisation de l\u2019entreprise</p>
+  <div class="card"><h2>💰 Paiements</h2><label class="chk"><input type="checkbox" ${settings.pay_enabled ? 'checked' : ''} onchange="BU.setPay(this.checked)"> Autoriser le département Administratif & Financier à payer les ambassadeurs et managers</label></div>
+  <div class="card"><h2>➕ Créer un département</h2><form onsubmit="BU.addDept(event)"><input id="dN" placeholder="Nom du département" required><select id="dK">${Object.entries(KIND).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="p">Créer</button></form>
+    ${depts.length < 3 ? '<button class="s" style="margin-top:8px" onclick="BU.stdDepts()">Créer les 3 départements standards</button>' : ''}</div>
+  <div class="card"><h2>👤 Enregistrer une personne et générer son lien</h2><p class="mu" style="margin:0 0 8px"><small>Renseignez ce que vous savez déjà (même incomplet) : la personne complète le reste en ouvrant son lien, puis entre automatiquement dans son compte.</small></p>
+  <form onsubmit="BU.invite(event)"><select id="vR" onchange="$('#vDW').style.display=['ceo','assistant'].includes(this.value)?'none':''"><option value="dept_head">Responsable de département</option><option value="dept_member">Membre d\u2019équipe</option><option value="assistant">Assistant de direction</option><option value="ceo">CEO – Directeur général</option></select>
+  <div id="vDW">${depts.length ? dsel : '<p class="err">Créez d\u2019abord un département.</p>'}</div>
+  <input id="vN" placeholder="Nom complet *" required><input id="vE" type="email" placeholder="Email (si connu)"><input id="vP" type="tel" placeholder="Téléphone (si connu)"><input id="vA" placeholder="Adresse (si connue)"><button class="p">Générer le lien d\u2019invitation</button></form><div id="vOut"></div></div>
+  <div class="card"><h2>🏛 Direction ADG</h2>${ms.filter(m => m.bureau_role === 'ceo' || m.bureau_role === 'assistant').map(row).join('') || '<p class="mu">Personne.</p>'}</div>
+  ${depts.map(d => `<div class="card"><h2>${esc(d.name)} <small class="mu">${esc(KIND[d.kind])}</small></h2>${ms.filter(m => m.department_id === d.id).sort((a, b) => (a.bureau_role === 'dept_head' ? 0 : 1) - (b.bureau_role === 'dept_head' ? 0 : 1)).map(row).join('') || '<p class="mu">Aucun membre pour le moment.</p>'}</div>`).join('')}`;
+}
+async function addDept(e) { e.preventDefault(); act(async () => { await rpc('bureau_create_department', { p_name: $('#dN').value, p_kind: $('#dK').value }); await loadBase(); render(); }, 'Département créé'); }
+async function stdDepts() {
+  act(async () => { for (const [n, k] of [['Commercial & Marketing', 'commercial'], ['Administratif & Financier', 'finance'], ['Clientèle & Assistance', 'clientele']]) if (!depts.some(d => d.kind === k)) await rpc('bureau_create_department', { p_name: n, p_kind: k }); await loadBase(); render(); }, 'Départements créés');
+}
+async function invite(e) {
+  e.preventDefault(); const role = $('#vR').value;
+  act(async () => {
+    const t = await rpc('bureau_invite', { p_role: role, p_dept: ['ceo', 'assistant'].includes(role) ? null : ($('#vD') ? $('#vD').value : null), p_name: $('#vN').value, p_email: $('#vE').value, p_phone: $('#vP').value, p_address: $('#vA').value });
+    const url = location.origin + location.pathname + '?invite=' + t;
+    $('#vOut').innerHTML = `<div class="box" style="margin-top:10px"><small>Lien à envoyer à la personne (valable 14 jours)</small><input readonly value="${esc(url)}" onclick="this.select()"><div class="acts"><button class="ok" onclick="navigator.clipboard.writeText('${esc(url)}');BU.toast('Lien copié')">Copier</button><a class="s btn" target="_blank" href="https://wa.me/${String($('#vP').value || '').replace(/\D/g, '')}?text=${encodeURIComponent('Voici votre lien pour créer votre compte ADG Bureau : ' + url)}">Envoyer par WhatsApp</a><button class="s" onclick="BU.go('org')">Actualiser la liste</button></div></div>`;
+  }, 'Personne enregistrée');
+}
+const copyLink = t => { navigator.clipboard.writeText(location.origin + location.pathname + '?invite=' + t); toast('Lien copié'); };
+async function newLink(id) { act(async () => { const t = await rpc('bureau_regenerate_invite', { p_member: id }); copyLink(t); render(); }); }
+async function setStatus(id, s) { if (s === 'suspended' && !confirm('Suspendre ce compte ?')) return; act(async () => { await rpc('bureau_set_member_status', { p_member: id, p_status: s }); await loadBase(); render(); }); }
+async function setPay(v) { act(async () => { await rpc('bureau_set_pay', { p_enabled: v }); settings.pay_enabled = v; }, v ? 'Paiements activés' : 'Paiements désactivés'); }
+async function viewDoc(id) {
+  const m = (window.__ms || []).find(x => x.id === id); if (!m) return;
+  const [c, p, d] = await Promise.all([signed(m.cv_path), signed(m.photo_path), signed(m.id_doc_path)]);
+  modal(`<h2>${esc(m.full_name)}</h2><p class="mu">${esc(ROLE[m.bureau_role])} · ${esc(m.email)} · ${esc(m.phone)}<br>${esc(m.address)}</p>${p ? `<span class="lb">Photo passeport</span><img src="${esc(p)}" alt="">` : ''}${d ? `<span class="lb">Pièce d\u2019identité</span><a href="${esc(d)}" target="_blank">Ouvrir la pièce</a>` : ''}${c ? `<br><span class="lb">CV</span><a href="${esc(c)}" target="_blank">Ouvrir le CV</a>` : ''}<button class="s" style="width:100%;margin-top:10px" onclick="BU.closeModal()">Fermer</button>`);
+}
+function modal(html) { closeModal(); const m = document.createElement('div'); m.className = 'modal'; m.id = 'bmod'; m.innerHTML = '<div>' + html + '</div>'; document.body.appendChild(m); }
+function closeModal() { const m = $('#bmod'); if (m) m.remove(); }
+
+/* ================= COMMERCIAL & MARKETING ================= */
+async function tCom() {
+  if (sub && sub.t === 'team') return comTeam(); if (sub && sub.t === 'group') return comGroup();
+  const [mg, rq] = await Promise.all([rpc('bureau_managers_overview'), sb.from('bureau_requests').select('*').order('created_at', { ascending: false }).limit(30)]);
+  const open = (rq.data || []).filter(r => r.status === 'open'), nm = id => ((mg || []).find(m => m.manager_id === id) || {}).full_name || 'Manager';
+  window.__mg = mg || [];
+  return `<p class="hello">Commercial & Marketing — pilotage des managers</p><div class="grid"><div class="kpi"><small>Managers</small><b>${mg.length}</b></div><div class="kpi"><small>Ventes aujourd\u2019hui</small><b>${mg.reduce((a, m) => a + m.sales_today, 0)}</b></div><div class="kpi"><small>Ventes 7 jours</small><b>${mg.reduce((a, m) => a + m.sales_7d, 0)}</b></div><div class="kpi"><small>Demandes ouvertes</small><b>${open.length}</b></div></div>
+  <div class="card"><h2>Managers et performances de leurs équipes</h2><div style="overflow-x:auto"><table><tr><th>Manager</th><th>Université</th><th>Équipe</th><th>Auj.</th><th>7 j</th><th>Total</th><th>Points à payer</th><th></th></tr>
+  ${mg.map(m => `<tr><td><b>${esc(m.full_name)}</b>${m.active ? '' : ' <small class="down">(suspendu)</small>'}<br><small><a href="${wa(m.phone)}" target="_blank">${esc(m.phone)}</a></small></td><td><small>${esc(m.university_name || '—')}</small></td><td>${m.team_size}</td><td><b>${m.sales_today}</b></td><td>${m.sales_7d}</td><td>${m.validated_sales}</td><td>${m.unpaid_points}</td>
+  <td style="white-space:nowrap"><button class="s" onclick="BU.mgrTeam('${m.manager_id}')">Équipe</button> <button class="s" onclick="BU.mgrGroup('${m.university_id}','${esc(m.university_name || '')}')" ${m.university_id ? '' : 'disabled'}>💬 Groupe</button> <button class="ok" onclick="BU.ask('${m.manager_id}')">Demander des comptes</button></td></tr>`).join('') || '<tr><td colspan="8" class="mu">Aucun manager.</td></tr>'}</table></div></div>
+  <div class="card"><h2>Demandes de comptes envoyées</h2>${(rq.data || []).map(r => `<div class="row"><div><b>${esc(nm(r.manager_id))}</b> <span class="tag ${r.status === 'open' ? 't-pending' : 't-validated'}">${r.status === 'open' ? 'Ouverte' : 'Close'}</span><br><small>${esc(r.message)} · ${fmtD(r.created_at)}</small></div>${r.status === 'open' ? `<button class="s" onclick="BU.closeReq('${r.id}')">Clôturer</button>` : ''}</div>`).join('') || '<p class="mu">Aucune demande.</p>'}</div>`;
+}
+async function comTeam() {
+  const t = await rpc('bureau_manager_team', { p_manager: sub.id }), m = (window.__mg || []).find(x => x.manager_id === sub.id) || {};
+  return `<button class="s" onclick="BU.back()">← Retour</button><p class="hello">Équipe de ${esc(m.full_name || 'manager')} — ${esc(m.university_name || '')}</p><div class="card"><div style="overflow-x:auto"><table><tr><th>Ambassadeur</th><th>État</th><th>Auj.</th><th>7 j</th><th>Total</th><th>Points</th></tr>${t.map(a => `<tr><td><b>${esc(a.full_name)}</b> ${a.is_chief ? '👑' : ''}<br><small><a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a></small></td><td><small>${a.active ? esc(a.stage) : 'suspendu'}</small></td><td><b>${a.sales_today}</b></td><td>${a.sales_7d}</td><td>${a.validated_sales}</td><td>${a.points}</td></tr>`).join('') || '<tr><td colspan="6" class="mu">Aucun ambassadeur.</td></tr>'}</table></div></div>`;
+}
+async function comGroup() {
+  const f = await rpc('bureau_group_feed', { p_univ: sub.id, p_limit: 200 });
+  return `<button class="s" onclick="BU.back()">← Retour</button><p class="hello">Groupe — ${esc(sub.name)}</p><div class="card"><p class="mu" style="margin:0 0 8px"><small>Vous voyez tout ce qui s\u2019écrit dans le groupe de ce manager.</small></p><div class="msgs" style="max-height:55vh">${f.slice().reverse().map(x => `<div class="msg ${x.from_bureau ? 'mine' : ''}"><small><b>${esc(x.sender)}</b> · ${esc(x.from_bureau ? 'Bureau' : x.sender_role)} · ${fmtT(x.at)}</small><br>${x.kind === 'text' ? esc(x.body) : '<i>[' + esc(x.kind) + ']</i>'}</div>`).join('') || '<p class="mu">Aucun message.</p>'}</div>
+  <form onsubmit="BU.groupPost(event)" style="margin-top:8px"><textarea id="gP" rows="2" placeholder="Écrire dans le groupe…" required></textarea><button class="p">Envoyer au groupe</button></form></div>`;
+}
+const mgrTeam = id => { sub = { t: 'team', id }; render(); };
+const mgrGroup = (id, name) => { sub = { t: 'group', id, name }; render(); };
+const back = () => { sub = null; render(); };
+async function ask(id) { const t = prompt('Quels comptes demandez-vous à ce manager ? (votre message lui arrive en notification)'); if (t && t.trim()) act(async () => { await rpc('bureau_ask_account', { p_manager: id, p_message: t }); render(); }, 'Demande envoyée au manager'); }
+async function closeReq(id) { act(async () => { await rpc('bureau_close_request', { p_id: id }); render(); }); }
+async function groupPost(e) { e.preventDefault(); act(async () => { await rpc('bureau_group_post', { p_univ: sub.id, p_body: $('#gP').value }); render(); }); }
+
+/* ================= ADMINISTRATIF & FINANCIER ================= */
+async function tFin() {
+  const [ov, ar, db] = await Promise.all([rpc('bureau_pay_overview'), rpc('bureau_payments_archive', { p_limit: 300 }), rpc('bureau_debts')]);
+  window.__ov = ov; const can = settings.pay_enabled || isDir();
+  const names = [...new Set(ar.map(x => x.person_name))].sort(), arch = ar.filter(x => !flt.pp || x.person_name === flt.pp);
+  const sum = (l, k) => l.reduce((a, x) => a + (+x[k] || 0), 0);
+  return `<p class="hello">Administratif & Financier</p>${can ? '' : '<div class="card" style="border-color:var(--wa)"><b>🔒 Les paiements sont désactivés.</b> <small class="mu">La direction doit les activer pour que vous puissiez payer. Vous gardez l\u2019accès à toutes les informations.</small></div>'}
+  <div class="grid"><div class="kpi"><small>Net à payer</small><b>${fc(sum(ov, 'net'))}</b></div><div class="kpi"><small>Dettes ouvertes</small><b class="down">${fc(db.reduce((a, d) => a + (+d.amount_usd - +d.repaid_usd), 0))}</b></div><div class="kpi"><small>Déjà payé (archive)</small><b>${fc(sum(ar, 'net_usd'))}</b></div></div>
+  <div class="card"><h2>À payer</h2>${ov.map(x => `<div class="row" style="align-items:flex-start"><div><b>${esc(x.full_name)}</b> <small>${x.person_role === 'manager' ? 'Manager' : 'Ambassadeur'} · ${esc(x.university_name || '—')}</small><br><small>${esc(x.momo_network || '')} ${esc(x.momo_number || '') || '<span class="down">mobile money non renseigné</span>'}</small><br><small>Gains : <b>${x.points} pts · ${fc(x.gross)}</b>${+x.debt > 0 ? ` · Dettes : <b class="down">${fc(x.debt)}</b>` : ''}</small><br><b>Net : ${fc(x.net)}</b>
+    ${+x.gross > 0 ? `<div class="acts"><button class="ok" ${can ? '' : 'disabled'} onclick="BU.payModal('${x.person_id}')">💰 Marquer payé</button></div>` : ''}</div></div>`).join('') || '<p class="mu">Personne à payer : tous les compteurs sont à zéro.</p>'}</div>
+  <div class="card"><h2>Dettes ouvertes (${db.length})</h2>${db.map(d => `<div class="row"><div><b>${esc(d.person_name)}</b><br><small>${esc(d.reason || 'Dette')} · ${fmtD(d.created_at)}</small></div><b class="down">${fc(+d.amount_usd - +d.repaid_usd)}</b></div>`).join('') || '<p class="mu">Aucune dette ouverte.</p>'}</div>
+  <div class="card"><h2>🧾 Archive des paiements</h2><select onchange="BU.flt('pp',this.value)"><option value="">Toutes les personnes</option>${names.map(n => `<option ${flt.pp === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${arch.map(p => `<div class="row"><div><b>${esc(p.person_name)}</b> <small>${esc(p.person_role)}</small><br><small>${fmtD(p.created_at)} · ${esc(p.method)}${p.reference ? ' · réf. ' + esc(p.reference) : ''}${+p.debt_usd > 0 ? ' · dettes déduites ' + fc(p.debt_usd) : ''}</small></div><b class="up">${fc(p.net_usd)}</b></div>`).join('') || '<p class="mu">Aucun paiement.</p>'}</div>`;
+}
+const setFlt = (k, v) => { flt[k] = v; render(); };
+function payModal(id) {
+  const x = (window.__ov || []).find(y => y.person_id === id); if (!x) return;
+  modal(`<h2>💰 Payer ${esc(x.full_name)}</h2><p class="mu">${esc(x.momo_network || '')} ${esc(x.momo_number || 'numéro non renseigné')}</p><div class="box"><small>Gains non payés</small><b>${x.points} pts · ${fc(x.gross)}</b></div>${+x.debt > 0 ? `<div class="box"><small>Dettes déduites automatiquement (dans la limite des gains)</small><b class="down">−${fc(Math.min(+x.gross, +x.debt))}</b></div>` : ''}<div class="box"><small>À payer maintenant</small><b style="font-size:26px">${fc(x.net)}</b></div>
+    <span class="lb">Moyen de paiement</span><select id="pM"><option>Mobile money</option><option>Cash</option><option>Autre</option></select><span class="lb">Référence / note</span><input id="pR" maxlength="120" placeholder="N° de transaction…"><p class="mu"><small>⚠️ Action définitive : archivée sans modification possible, compteur remis à zéro.</small></p>
+    <button class="p" onclick="BU.doPay('${id}',${x.gross})">✔ Confirmer : j\u2019ai payé ${fc(x.net)}</button><button class="s" style="width:100%;margin-top:8px" onclick="BU.closeModal()">Annuler</button>`);
+}
+async function doPay(id, expected) { act(async () => { await rpc('bureau_pay', { p_user: id, p_method: $('#pM').value, p_reference: $('#pR').value.trim(), p_expected: expected }); closeModal(); render(); }, 'Paiement archivé'); }
+
+/* ================= CLIENTÈLE & ASSISTANCE ================= */
+async function tCli() {
+  const [sb2, tk] = await Promise.all([rpc('bureau_subscribers_list'), sb.from('bureau_tickets').select('*').order('created_at', { ascending: false }).limit(200)]);
+  const prods = [...new Set(sb2.map(s => s.product))], q = (flt.q || '').toLowerCase();
+  const list = sb2.filter(s => (!flt.pr || s.product === flt.pr) && (!q || (s.full_name + s.email + s.phone).toLowerCase().includes(q)));
+  const tks = tk.data || [], nOpen = tks.filter(t => t.status === 'open').length;
+  window.__tk = tks;
+  return `<p class="hello">Clientèle & Assistance</p><div class="grid"><div class="kpi"><small>Abonnés</small><b>${sb2.length}</b></div><div class="kpi"><small>Abonnements expirés</small><b>${sb2.filter(s => s.expired).length}</b></div><div class="kpi"><small>Préoccupations à traiter</small><b style="color:var(--wa)">${nOpen}</b></div></div>
+  <div class="card"><h2>📩 Préoccupations des clients</h2>${tks.map(t => `<div class="row" style="align-items:flex-start"><div><b>${esc(t.client_name || t.client_email || 'Client')}</b> <span class="tag ${t.status === 'open' ? 't-pending' : 't-validated'}">${TKS[t.status]}</span> <small>${esc(t.product)}${t.category ? ' · ' + esc(t.category) : ''} · ${fmtT(t.created_at)}</small><br><span style="white-space:pre-line">${esc(t.message)}</span>${t.answer ? `<br><small class="up">↳ Réponse : ${esc(t.answer)}</small>` : ''}<br><small>${esc(t.client_email)} ${t.client_phone ? '· <a target="_blank" href="' + wa(t.client_phone) + '">' + esc(t.client_phone) + '</a>' : ''}</small>
+    <div class="acts"><button class="ok" onclick="BU.answer('${t.id}','answered')">Répondre</button><button class="s" onclick="BU.answer('${t.id}','contact_later')">À recontacter</button>${t.status !== 'closed' ? `<button class="s" onclick="BU.answer('${t.id}','closed')">Clore</button>` : ''}</div></div></div>`).join('') || '<p class="mu">Aucune préoccupation pour le moment.</p>'}</div>
+  <div class="card"><h2>👥 Abonnés des produits (${list.length})</h2><div class="grid" style="margin-bottom:8px"><select onchange="BU.flt('pr',this.value)"><option value="">Tous les produits</option>${prods.map(p => `<option ${flt.pr === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select><input placeholder="Rechercher nom, email, téléphone…" value="${esc(flt.q || '')}" onchange="BU.flt('q',this.value)"></div>
+  <div style="overflow-x:auto"><table><tr><th>Nom</th><th>Produit</th><th>Contact</th><th>Début</th><th>Fin</th><th>Utilisation</th></tr>${list.map(s => `<tr><td><b>${esc(s.full_name || '—')}</b></td><td><small>${esc(s.product)}</small></td><td><small>${esc(s.email)}<br>${s.phone ? '<a target="_blank" href="' + wa(s.phone) + '">' + esc(s.phone) + '</a>' : ''}</small></td><td>${fmtD(s.starts_on)}</td><td>${fmtD(s.ends_on)} ${s.expired ? '<span class="tag t-rejected">expiré</span>' : ''}</td><td><small>${s.days_30} j / 30 · ${s.usage_count} ouvertures<br>Dernière : ${s.last_used_at ? fmtD(s.last_used_at) : 'jamais'}</small></td></tr>`).join('') || '<tr><td colspan="6" class="mu">Aucun abonné.</td></tr>'}</table></div></div>`;
+}
+async function answer(id, status) {
+  const t = (window.__tk || []).find(x => x.id === id);
+  let txt = ''; if (status === 'answered') { txt = prompt('Votre réponse au client (il la verra dans le produit) :', t && t.answer || ''); if (txt === null) return; }
+  act(async () => { await rpc('bureau_answer_ticket', { p_id: id, p_answer: txt, p_status: status }); render(); }, 'Mis à jour');
+}
+
+/* ================= MESSAGERIE ET DOSSIERS ================= */
+function convs() {
+  const c = [];
+  if (me.department_id) c.push({ key: 'dept:' + me.department_id, label: '👥 ' + deptName(me.department_id) + ' (équipe)' });
+  if (isDir()) depts.forEach(d => { if (d.id !== me.department_id) c.push({ key: 'dept:' + d.id, label: '👥 ' + d.name }); });
+  if (msgs.some(m => m.is_system)) c.push({ key: 'dm:sys', label: '📨 Direction ADG (automatique)' });
+  dir.filter(p => p.id !== me.id && canTalk(p)).forEach(p => c.push({ key: 'dm:' + p.id, label: '👤 ' + p.full_name + (p.bureau_role === 'dept_head' ? ' · responsable' : '') }));
+  return c;
+}
+const canTalk = p => { const x = me, y = p; if (y.status && y.status !== 'active') return false; return isDir() || (x.bureau_role === 'dept_head' && (y.bureau_role === 'ceo' || y.bureau_role === 'assistant')) || (x.department_id && x.department_id === y.department_id); };
+const openDm = id => { tab = 'msg'; conv = 'dm:' + id; render(); };
+const convMsgs = k => msgs.filter(m => convKey(m) === k);
+async function tMsg() {
+  const cs = convs(); if (!conv || !cs.some(c => c.key === conv)) conv = (cs[0] || {}).key || null;
+  const unread = k => convMsgs(k).filter(m => m.sender_id !== me.id && (!reads[k] || new Date(m.created_at) > new Date(reads[k]))).length;
+  const list = conv ? convMsgs(conv) : [], cur = cs.find(c => c.key === conv);
+  if (conv) { const last = list[list.length - 1]; if (last && unread(conv)) { reads[conv] = new Date().toISOString(); rpc('bureau_mark_read', { p_key: conv }).catch(() => {}); setTimeout(renderNav, 0); } }
+  const canWrite = conv && conv !== 'dm:sys';
+  const bubbles = await Promise.all(list.map(async m => `<div class="msg ${m.sender_id === me.id ? 'mine' : ''}"><small><b>${esc(m.is_system ? 'Direction ADG' : (person(m.sender_id) || {}).full_name || '—')}</b> · ${fmtT(m.created_at)}</small><br>${m.kind === 'dossier' ? `🗂 <b>${esc(m.title)}</b>${m.file_path ? ` — <a href="${esc(await signed(m.file_path))}" target="_blank">ouvrir le fichier</a>` : ''}<br>` : ''}<span style="white-space:pre-line">${esc(m.body)}</span></div>`));
+  return `<p class="hello">Messagerie</p><div class="split"><div class="card convs">${cs.map(c => `<button class="cv ${c.key === conv ? 'on' : ''}" onclick="BU.setConv('${c.key}')">${esc(c.label)}${unread(c.key) ? `<span class="bd">${unread(c.key)}</span>` : ''}</button>`).join('') || '<p class="mu">Aucune conversation.</p>'}</div>
+  <div class="card"><h2>${esc(cur ? cur.label : '')}</h2><div class="msgs" id="ml">${bubbles.join('') || '<p class="mu">Aucun message.</p>'}</div>${canWrite ? `<form onsubmit="BU.send(event)" style="margin-top:8px"><textarea id="mT" rows="2" placeholder="Écrire un message…"></textarea><div class="acts"><button class="p" style="width:auto">Envoyer</button><button type="button" class="s" onclick="BU.dossierModal()">🗂 Envoyer un dossier</button></div></form>` : ''}</div></div>`;
+}
+const setConv = k => { conv = k; render(); };
+async function send(e) {
+  e.preventDefault(); const t = $('#mT').value.trim(); if (!t) return;
+  act(async () => { await rpc('bureau_send', { p_to: conv.startsWith('dm:') ? conv.slice(3) : null, p_dept: conv.startsWith('dept:') ? conv.slice(5) : null, p_kind: 'text', p_body: t }); await loadMsgs(); render(); });
+}
+function dossierModal() {
+  modal(`<h2>🗂 Envoyer un dossier</h2><form onsubmit="BU.sendDossier(event)"><input id="dT" placeholder="Titre du dossier *" required><textarea id="dB" rows="3" placeholder="Note (optionnel)"></textarea><span class="lb">Fichier (PDF, Word ou image, 10 Mo max)</span><input id="dF" type="file" accept=".pdf,.doc,.docx,image/*"><p class="err" id="dE"></p><button class="p" id="dBt">Envoyer</button><button type="button" class="s" style="width:100%;margin-top:8px" onclick="BU.closeModal()">Annuler</button></form>`);
+}
+async function sendDossier(e) {
+  e.preventDefault(); const b = $('#dBt'); b.disabled = true; b.textContent = 'Envoi…';
+  try {
+    const f = $('#dF').files[0], path = f ? await upload(f, 'dossier') : null;
+    await rpc('bureau_send', { p_to: conv.startsWith('dm:') ? conv.slice(3) : null, p_dept: conv.startsWith('dept:') ? conv.slice(5) : null, p_kind: 'dossier', p_body: $('#dB').value, p_title: $('#dT').value, p_file: path });
+    closeModal(); await loadMsgs(); toast('Dossier envoyé'); render();
+  } catch (x) { $('#dE').textContent = errT(x); b.disabled = false; b.textContent = 'Envoyer'; }
+}
+async function tDos() {
+  const ds = msgs.filter(m => m.kind === 'dossier').reverse();
+  const rows = await Promise.all(ds.map(async m => { const mine = m.sender_id === me.id, other = mine ? (m.recipient_id ? (person(m.recipient_id) || {}).full_name : deptName(m.department_id)) : (person(m.sender_id) || {}).full_name; return `<div class="row" style="align-items:flex-start"><div><b>${esc(m.title)}</b> <span class="tag ${mine ? 't-pending' : 't-validated'}">${mine ? 'Envoyé' : 'Reçu'}</span><br><small>${mine ? 'À : ' : 'De : '}${esc(other || '—')} · ${fmtT(m.created_at)}</small>${m.body ? `<br><span style="white-space:pre-line">${esc(m.body)}</span>` : ''}</div>${m.file_path ? `<a class="s btn" target="_blank" href="${esc(await signed(m.file_path))}">Ouvrir</a>` : ''}</div>`; }));
+  return `<p class="hello">Dossiers</p><div class="card"><p class="mu" style="margin:0 0 8px"><small>Dossiers reçus et envoyés. Pour en envoyer un, ouvrez la Messagerie puis « Envoyer un dossier ».</small></p>${rows.join('') || '<p class="mu">Aucun dossier pour le moment.</p>'}<button class="s" onclick="BU.go('msg')">Aller à la messagerie</button></div>`;
+}
+
+window.BU = { boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
+boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.classList.add('off'); setTimeout(() => s.remove(), 500); } }, 600));
+})();
