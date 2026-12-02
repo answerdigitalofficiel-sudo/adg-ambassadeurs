@@ -601,7 +601,7 @@ async function viewKyc(id) {
 }
 async function saveApp(id) {
   const g = p => $('#' + p + '-' + id);
-  const { error } = await sb.from('apps').update({ price: +g('ap').value || 0, currency: g('ac').value.trim() || '$', points_per_sale: +g('ae').value || 0, usd_per_point: +g('au').value || 0, manager_points_per_sale: +g('am').value || 0, pay_info: g('ai').value.trim(), active: g('aa').checked }).eq('id', id);
+  const { error } = await sb.from('apps').update({ price: +g('ap').value || 0, currency: g('ac').value.trim() || 'FC', points_per_sale: +g('ae').value || 0, usd_per_point: +g('au').value || 0, amb_cdf: g('ax').value === '' ? null : +g('ax').value, mgr_cdf: g('ay').value === '' ? null : +g('ay').value, manager_points_per_sale: +g('am').value || 0, pay_info: g('ai').value.trim(), active: g('aa').checked }).eq('id', id);
   if (error) return alert(error.message);
   toast('Réglages enregistrés'); await loadAdmin(); renderAdmin();
 }
