@@ -662,6 +662,7 @@ function teamList(members, sales, led, mode) {
     if (mode === 'mgr') {
       if (a.stage === 'pending') acts += `<button class="ok" onclick="setStage('${a.id}','kyc')">✔ Valider</button>`;
       if (a.stage === 'review') acts += `<button class="s" onclick="viewKyc('${a.id}')">Voir le dossier</button>`;
+      if (a.stage === 'approved') acts += `<button class="ok" onclick="setStage('${a.id}','active')">✔ Activer</button><button class="s" onclick="viewKyc('${a.id}')">Dossier</button>`;
       if (a.stage === 'active') acts += `<button class="s" onclick="mgrChief('${a.id}',${!a.is_chief})">${a.is_chief ? 'Retirer « en chef »' : '👑 Nommer en chef'}</button>`;
       if (a.stage === 'active') acts += `<button class="${a.active ? 'ko' : 'ok'}" onclick="mgrActive('${a.id}',${!a.active})">${a.active ? 'Suspendre' : 'Réactiver'}</button>`;
     }
