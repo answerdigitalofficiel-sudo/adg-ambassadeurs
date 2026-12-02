@@ -503,7 +503,9 @@ function renderAdmin() {
       <span class="lb">Prix</span><div style="display:flex;gap:6px"><input id="ap-${a.id}" type="number" step="0.01" value="${a.price}"><input id="ac-${a.id}" style="max-width:80px" value="${esc(a.currency)}"></div>
       <span class="lb">Points par vente</span><input id="ae-${a.id}" type="number" value="${a.points_per_sale}">
       <span class="lb">Points du manager par vente d'un de ses ambassadeurs</span><input id="am-${a.id}" type="number" value="${a.manager_points_per_sale}">
-      <span class="lb">Valeur d'un point en $ (0.10 → 5 points = $0.50)</span><input id="au-${a.id}" type="number" step="0.01" value="${a.usd_per_point}">
+      <span class="lb">Gain de l'ambassadeur par vente (FC) — prioritaire</span><input id="ax-${a.id}" type="number" step="1" value="${a.amb_cdf ?? ''}" placeholder="ex. 1000">
+      <span class="lb">Gain du manager par vente d'un de ses ambassadeurs (FC) — prioritaire</span><input id="ay-${a.id}" type="number" step="1" value="${a.mgr_cdf ?? ''}" placeholder="ex. 500">
+      <span class="lb">Valeur d'un point en FC (utilisée seulement si les gains fixes ci-dessus sont vides : 200 → 5 points = 1 000 FC)</span><input id="au-${a.id}" type="number" step="1" value="${a.usd_per_point}">
       <span class="lb">Instructions de paiement affichées au client</span><textarea id="ai-${a.id}" rows="3">${esc(a.pay_info)}</textarea>
       <label class="chk"><input type="checkbox" id="aa-${a.id}" ${a.active ? 'checked' : ''}> En vente (visible)</label>
       <button class="p" onclick="saveApp('${a.id}')">Enregistrer</button></div>`).join('')}
