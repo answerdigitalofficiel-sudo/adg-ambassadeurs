@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1f3c">
+<meta name="description" content="ADG Bureau — l'organisation interne d'Answer Digital">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<title>ADG Bureau — Answer Digital</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--tx:#0b1f3c;--mu:#64748b;--nv:#0b1f3c;--ac:#a3e635;--cy:#22d3ee;--on:#0b1f3c;--lk:#0e7490;--bd:#e2e8f0;--ok:#16a34a;--wa:#d97706;--ko:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#07142a;--card:#0e2145;--tx:#e5eaf3;--mu:#93a4c3;--on:#a3e635;--lk:#22d3ee;--bd:#1b3260}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--nv);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:6;border-bottom:3px solid var(--ac)}
+header b{font-size:16px;display:block;line-height:1.1}header button{background:rgba(255,255,255,.14);color:#fff;border:0;padding:6px 12px;border-radius:8px;margin-left:6px;cursor:pointer}
+.brand{display:flex;align-items:center;gap:10px}.brand small{display:block;color:var(--ac);font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-top:2px}
+.who{font-size:12px;opacity:.85}@media(max-width:700px){.who{display:none}}
+.hello{margin:4px 0 12px;font-size:20px;font-weight:700}
+main{max-width:980px;margin:0 auto;padding:14px 14px 90px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px}.kpi small{color:var(--mu);display:block}.kpi b{font-size:24px}
+h2{font-size:16px;margin:0 0 10px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:15px;margin-bottom:8px;font-family:inherit}
+button.p{background:var(--ac);color:var(--nv);font-weight:700;border:0;padding:11px 16px;border-radius:10px;font-size:15px;width:100%;cursor:pointer}
+button.s,.btn{border:1px solid var(--bd);background:transparent;color:var(--tx);padding:6px 10px;border-radius:8px;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}
+button.ok{background:var(--ok);color:#fff;border:0;padding:7px 11px;border-radius:8px;font-size:13px;cursor:pointer}
+button.ko{background:var(--ko);color:#fff;border:0;padding:7px 11px;border-radius:8px;font-size:13px;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;z-index:5;overflow-x:auto}
+nav button{flex:1;min-width:64px;padding:12px 4px;border:0;background:none;color:var(--mu);font-size:11px;cursor:pointer;white-space:nowrap}nav button.on{color:var(--on);font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}.row small{color:var(--mu)}
+.tag{font-size:11px;padding:2px 8px;border-radius:20px;color:#fff}.t-pending{background:var(--wa)}.t-validated{background:var(--ok)}.t-rejected{background:var(--ko)}
+.up{color:var(--ok)}.down{color:var(--ko)}.mu{color:var(--mu)}.err{color:var(--ko);font-size:14px}a{color:var(--lk)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;text-align:left;border-bottom:1px solid var(--bd);vertical-align:top}th{color:var(--mu);font-weight:500}
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#0b1f3c;border-left:5px solid #a3e635;color:#fff;padding:12px 16px;border-radius:12px;z-index:60;max-width:90%;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.auth{max-width:420px;margin:6vh auto;padding:0 14px}.authbrand{background:var(--nv);border-radius:18px;padding:24px 16px 18px;text-align:center;margin-bottom:12px;border-bottom:4px solid var(--ac)}
+.w1{color:#fff;font-weight:800;letter-spacing:6px;font-size:24px;margin-top:12px}.w3{color:#8aa0c0;font-size:12px;margin-top:8px}
+.lb{display:block;font-size:13px;color:var(--mu);margin:6px 0 4px}label.chk{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:8px}label.chk input{width:auto;margin:0}
+.box{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:8px}.box small{display:block;color:var(--mu)}
+.bd{display:inline-block;min-width:18px;padding:0 6px;border-radius:20px;background:var(--ko);color:#fff;font-size:11px;margin-left:4px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:center;justify-content:center;padding:14px}
+.modal>div{background:var(--card);border-radius:16px;padding:18px;max-width:440px;width:100%;max-height:90vh;overflow:auto}.modal img{width:100%;border-radius:10px;margin:6px 0}
+#splash{position:fixed;inset:0;background:#0b1f3c;display:flex;align-items:center;justify-content:center;color:#a3e635;letter-spacing:8px;font-weight:800;z-index:99;transition:opacity .5s}#splash.off{opacity:0}
+/* Messagerie */
+.split{display:grid;grid-template-columns:260px 1fr;gap:12px;align-items:start}@media(max-width:800px){.split{grid-template-columns:1fr}}
+.convs .cv{display:block;width:100%;text-align:left;border:0;background:none;color:var(--tx);padding:10px;border-radius:8px;font-size:14px;cursor:pointer}.convs .cv.on{background:var(--bg);font-weight:700}
+.msgs{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.msg{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:8px 10px;max-width:88%;align-self:flex-start}.msg.mine{align-self:flex-end;background:rgba(163,230,53,.18)}.msg small{color:var(--mu)}
+
+/* ===== Affichage ORDINATEUR (≥ 1024 px) : barre latérale + pleine largeur. Le téléphone ne change pas. ===== */
+@media(min-width:1024px){
+  body:has(nav){padding-left:224px}
+  nav{top:60px;bottom:0;left:0;right:auto;width:224px;flex-direction:column;justify-content:flex-start;gap:2px;padding:12px 10px;border-top:0;border-right:1px solid var(--bd);overflow-y:auto;overflow-x:hidden}
+  nav button{flex:none;text-align:left;font-size:14px;padding:12px 14px;border-radius:10px}nav button.on{background:var(--bg)}
+  header{padding:12px 28px}
+  main{max-width:none;padding:24px 32px 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:14px;align-items:start}
+  main>*{margin:0}main>.hello,main>.grid,main>.split,main>.card:has(table),main>button{grid-column:1/-1}
+  .modal>div{max-width:560px}.auth{max-width:460px}
+}
+@media(min-width:1700px){main{grid-template-columns:repeat(auto-fit,minmax(520px,1fr))}}
+</style>
+</head>
+<body>
+<div id="splash">ADG BUREAU</div>
+<div id="app"></div>
+<script src="bureau.js"></script>
+</body>
+</html>
