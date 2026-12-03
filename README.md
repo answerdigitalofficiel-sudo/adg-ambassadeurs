@@ -1,4 +1,6 @@
-# ADG Ambassadeurs — Answer Digital
+# ADG Bureau — Answer Digital
+
+> Nouveau : l'organisation interne (direction, départements, équipes) est dans `bureau/` — voir `bureau/README.md`. Exécuter d'abord `bureau/sql/017_bureau.sql` dans Supabase.
 
 Programme ambassadeurs d'**Answer Digital** : suivi des clients par ambassadeur, points par transaction, statistiques automatiques, notifications en temps réel, et connexion avec les applications vendues.
 
