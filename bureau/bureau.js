@@ -15,11 +15,12 @@ const KIND = { commercial: 'Commercial & Marketing', finance: 'Administratif & F
 const TKS = { open: 'Nouveau', answered: 'Répondu', contact_later: 'À recontacter', closed: 'Clos' };
 const LOGO = (s = 32) => `<svg width="${s}" height="${s}" viewBox="0 0 325 325" aria-label="Answer Digital">${[[2,0,'#a3e635'],[3,0,'#bef264'],[4,0,'#bef264'],[1,1,'#4ade80'],[2,1,'#a3e635'],[3,1,'#a3e635'],[4,1,'#bef264'],[1,2,'#4ade80'],[2,2,'#4ade80'],[3,2,'#a3e635'],[0,3,'#2dd4bf'],[1,3,'#2dd4bf'],[2,3,'#4ade80'],[0,4,'#22d3ee']].map(([c, r, f]) => `<rect x="${c * 67}" y="${r * 67}" width="58" height="58" rx="13" fill="${f}"/>`).join('')}</svg>`;
 
+let ext = [], targets = [], grants = [];
 let me = null, depts = [], dir = [], settings = { pay_enabled: false }, tab = 'home', sub = null, conv = null, msgs = [], reads = {}, chan = null, pollT = null, flt = {};
 const isDir = () => me && (me.bureau_role === 'ceo' || me.bureau_role === 'assistant');
 const myDept = () => depts.find(d => d.id === me.department_id);
 const myKind = () => (myDept() || {}).kind;
-const hasKind = k => isDir() || myKind() === k;
+const hasKind = k => k === 'clientele' ? myKind() === 'clientele' : (isDir() || myKind() === k);
 const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
 const errT = e => (e && e.message) || 'Une erreur est survenue.';
 const act = async (fn, ok) => { try { await fn(); if (ok) toast(ok); } catch (e) { alert(errT(e)); } };
@@ -83,7 +84,8 @@ async function loadBase() {
   await loadMsgs();
 }
 async function loadMsgs() {
-  const [m, r] = await Promise.all([sb.from('bureau_messages').select('*').order('created_at', { ascending: false }).limit(500), sb.from('bureau_reads').select('*')]);
+  const [m, r, xm, tg, gr] = await Promise.all([sb.from('bureau_messages').select('*').order('created_at', { ascending: false }).limit(500), sb.from('bureau_reads').select('*'), sb.from('bureau_ext_messages').select('*').order('created_at', { ascending: false }).limit(500), rpc('bureau_ext_targets').catch(() => []), sb.from('bureau_grants').select('*')]);
+  ext = (xm.data || []).reverse(); targets = tg || []; grants = gr.data || [];
   msgs = (m.data || []).reverse(); reads = {}; (r.data || []).forEach(x => { reads[x.conv_key] = x.last_read_at; });
 }
 function subscribe() {
@@ -94,7 +96,7 @@ const typing = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(docu
 
 /* ================= COQUILLE ================= */
 const convKey = m => m.department_id ? 'dept:' + m.department_id : 'dm:' + (m.sender_id === me.id ? m.recipient_id : (m.sender_id || 'sys'));
-const unreadCount = () => msgs.filter(m => m.sender_id !== me.id && (!reads[convKey(m)] || new Date(m.created_at) > new Date(reads[convKey(m)]))).length;
+const unreadCount = () => msgs.filter(m => m.sender_id !== me.id && (!reads[convKey(m)] || new Date(m.created_at) > new Date(reads[convKey(m)]))).length + ext.filter(x => !x.from_bureau && (!reads['ext:' + x.profile_id] || new Date(x.created_at) > new Date(reads['ext:' + x.profile_id]))).length;
 function tabsList() {
   const t = [['home', '🏠 Accueil']];
   if (isDir()) t.push(['org', '🏛 Organisation']);
@@ -137,7 +139,7 @@ async function tOrg() {
   const dsel = `<select id="vD">${depts.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>`;
   window.__ms = ms;
   return `<p class="hello">Organisation de l\u2019entreprise</p>
-  <div class="card"><h2>💰 Paiements</h2><label class="chk"><input type="checkbox" ${settings.pay_enabled ? 'checked' : ''} onchange="BU.setPay(this.checked)"> Autoriser le département Administratif & Financier à payer les ambassadeurs et managers</label></div>
+  <div class="card"><h2>💰 Paiements</h2><label class="chk"><input type="checkbox" ${settings.pay_enabled ? 'checked' : ''} onchange="BU.setPay(this.checked)"> Autoriser le département Administratif & Financier à payer les ambassadeurs et managers</label></div>${grantsCard(ms)}
   <div class="card"><h2>➕ Créer un département</h2><form onsubmit="BU.addDept(event)"><input id="dN" placeholder="Nom du département" required><select id="dK">${Object.entries(KIND).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="p">Créer</button></form>
     ${depts.length < 3 ? '<button class="s" style="margin-top:8px" onclick="BU.stdDepts()">Créer les 3 départements standards</button>' : ''}</div>
   <div class="card"><h2>👤 Enregistrer une personne et générer son lien</h2><p class="mu" style="margin:0 0 8px"><small>Renseignez ce que vous savez déjà (même incomplet) : la personne complète le reste en ouvrant son lien, puis entre automatiquement dans son compte.</small></p>
@@ -159,6 +161,14 @@ async function invite(e) {
     $('#vOut').innerHTML = `<div class="box" style="margin-top:10px"><small>Lien à envoyer à la personne (valable 14 jours)</small><input readonly value="${esc(url)}" onclick="this.select()"><div class="acts"><button class="ok" onclick="navigator.clipboard.writeText('${esc(url)}');BU.toast('Lien copié')">Copier</button><a class="s btn" target="_blank" href="https://wa.me/${String($('#vP').value || '').replace(/\D/g, '')}?text=${encodeURIComponent('Voici votre lien pour créer votre compte ADG Bureau : ' + url)}">Envoyer par WhatsApp</a><button class="s" onclick="BU.go('org')">Actualiser la liste</button></div></div>`;
   }, 'Personne enregistrée');
 }
+function grantsCard(ms) {
+  const heads = ms.filter(m => m.bureau_role === 'dept_head' && m.status === 'active');
+  const on = (id, k) => grants.some(g => g.member_id === id && g.grant_key === k);
+  const cb = (m, k, label, always) => `<label class='chk'><input type='checkbox' ${always || on(m.id, k) ? 'checked' : ''} ${always ? 'disabled' : ''} data-m='${m.id}' data-k='${k}' onchange=BU.setGrant(this.dataset.m,this.dataset.k,this.checked)> ${label}${always ? ' (toujours)' : ''}</label>`;
+  return `<div class='card'><h2>🔑 Accès des responsables</h2><p class='mu' style='margin:0 0 8px'><small>Chaque responsable écrit toujours à la direction et à son équipe. Cochez ce que vous l’autorisez en plus ; décochez pour retirer l’accès.</small></p>${heads.map(m => { const com = (depts.find(d => d.id === m.department_id) || {}).kind === 'commercial'; return `<div class='box'><b>${esc(m.full_name)}</b> <small>${esc(deptName(m.department_id))}</small>${cb(m, 'depts', 'Écrire aux autres départements')}${cb(m, 'managers', 'Écrire aux managers', com)}${cb(m, 'ambassadors', 'Écrire aux ambassadeurs')}</div>`; }).join('') || '<p class=mu>Aucun responsable actif pour le moment.</p>'}</div>`;
+}
+async function setGrant(id, k, v) { act(async () => { await rpc('bureau_set_grant', { p_member: id, p_key: k, p_on: v }); await loadMsgs(); }, v ? 'Accès accordé' : 'Accès retiré'); }
+const openExt = id => { tab = 'msg'; conv = 'ext:' + id; render(); };
 const copyLink = t => { navigator.clipboard.writeText(location.origin + location.pathname + '?invite=' + t); toast('Lien copié'); };
 async function newLink(id) { act(async () => { const t = await rpc('bureau_regenerate_invite', { p_member: id }); copyLink(t); render(); }); }
 async function setStatus(id, s) { if (s === 'suspended' && !confirm('Suspendre ce compte ?')) return; act(async () => { await rpc('bureau_set_member_status', { p_member: id, p_status: s }); await loadBase(); render(); }); }
@@ -207,7 +217,7 @@ async function tFin() {
   const sum = (l, k) => l.reduce((a, x) => a + (+x[k] || 0), 0);
   return `<p class="hello">Administratif & Financier</p>${can ? '' : '<div class="card" style="border-color:var(--wa)"><b>🔒 Les paiements sont désactivés.</b> <small class="mu">La direction doit les activer pour que vous puissiez payer. Vous gardez l\u2019accès à toutes les informations.</small></div>'}
   <div class="grid"><div class="kpi"><small>Net à payer</small><b>${fc(sum(ov, 'net'))}</b></div><div class="kpi"><small>Dettes ouvertes</small><b class="down">${fc(db.reduce((a, d) => a + (+d.amount_usd - +d.repaid_usd), 0))}</b></div><div class="kpi"><small>Déjà payé (archive)</small><b>${fc(sum(ar, 'net_usd'))}</b></div></div>
-  <div class="card"><h2>À payer</h2>${ov.map(x => `<div class="row" style="align-items:flex-start"><div><b>${esc(x.full_name)}</b> <small>${x.person_role === 'manager' ? 'Manager' : 'Ambassadeur'} · ${esc(x.university_name || '—')}</small><br><small>${esc(x.momo_network || '')} ${esc(x.momo_number || '') || '<span class="down">mobile money non renseigné</span>'}</small><br><small>Gains : <b>${x.points} pts · ${fc(x.gross)}</b>${+x.debt > 0 ? ` · Dettes : <b class="down">${fc(x.debt)}</b>` : ''}</small><br><b>Net : ${fc(x.net)}</b>
+  <div class="card"><h2>Managers et ambassadeurs</h2><label class='chk'><input type='checkbox' ${flt.onlyDue ? 'checked' : ''} data-k=onlyDue onchange=BU.flt(this.dataset.k,this.checked)> Seulement ceux qui ont un solde ou une dette</label>${(flt.onlyDue ? ov.filter(x => +x.gross > 0 || +x.debt > 0) : ov).map(x => `<div class="row" style="align-items:flex-start"><div><b>${esc(x.full_name)}</b> <small>${x.person_role === 'manager' ? 'Manager' : 'Ambassadeur'} · ${esc(x.university_name || '—')}</small><br><small>${esc(x.momo_network || '')} ${esc(x.momo_number || '') || '<span class="down">mobile money non renseigné</span>'}</small><br><small>Gains : <b>${x.points} pts · ${fc(x.gross)}</b>${+x.debt > 0 ? ` · Dettes : <b class="down">${fc(x.debt)}</b>` : ''}</small><br><b>Net : ${fc(x.net)}</b>
     ${+x.gross > 0 ? `<div class="acts"><button class="ok" ${can ? '' : 'disabled'} onclick="BU.payModal('${x.person_id}')">💰 Marquer payé</button></div>` : ''}</div></div>`).join('') || '<p class="mu">Personne à payer : tous les compteurs sont à zéro.</p>'}</div>
   <div class="card"><h2>Dettes ouvertes (${db.length})</h2>${db.map(d => `<div class="row"><div><b>${esc(d.person_name)}</b><br><small>${esc(d.reason || 'Dette')} · ${fmtD(d.created_at)}</small></div><b class="down">${fc(+d.amount_usd - +d.repaid_usd)}</b></div>`).join('') || '<p class="mu">Aucune dette ouverte.</p>'}</div>
   <div class="card"><h2>🧾 Archive des paiements</h2><select onchange="BU.flt('pp',this.value)"><option value="">Toutes les personnes</option>${names.map(n => `<option ${flt.pp === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${arch.map(p => `<div class="row"><div><b>${esc(p.person_name)}</b> <small>${esc(p.person_role)}</small><br><small>${fmtD(p.created_at)} · ${esc(p.method)}${p.reference ? ' · réf. ' + esc(p.reference) : ''}${+p.debt_usd > 0 ? ' · dettes déduites ' + fc(p.debt_usd) : ''}</small></div><b class="up">${fc(p.net_usd)}</b></div>`).join('') || '<p class="mu">Aucun paiement.</p>'}</div>`;
@@ -244,30 +254,36 @@ async function answer(id, status) {
 function convs() {
   const c = [];
   if (me.department_id) c.push({ key: 'dept:' + me.department_id, label: '👥 ' + deptName(me.department_id) + ' (équipe)' });
-  if (isDir()) depts.forEach(d => { if (d.id !== me.department_id) c.push({ key: 'dept:' + d.id, label: '👥 ' + d.name }); });
+  /* salons des autres départements : privés, jamais affichés */
   if (msgs.some(m => m.is_system)) c.push({ key: 'dm:sys', label: '📨 Direction ADG (automatique)' });
   dir.filter(p => p.id !== me.id && canTalk(p)).forEach(p => c.push({ key: 'dm:' + p.id, label: '👤 ' + p.full_name + (p.bureau_role === 'dept_head' ? ' · responsable' : '') }));
+  targets.filter(t => t.role === 'manager' || ext.some(x => x.profile_id === t.id)).forEach(t => c.push({ key: 'ext:' + t.id, label: (t.role === 'manager' ? '🎓 Manager · ' : '🧑 Ambassadeur · ') + t.full_name }));
   return c;
 }
-const canTalk = p => { const x = me, y = p; if (y.status && y.status !== 'active') return false; return isDir() || (x.bureau_role === 'dept_head' && (y.bureau_role === 'ceo' || y.bureau_role === 'assistant')) || (x.department_id && x.department_id === y.department_id); };
+const hasG = g => grants.some(x => x.member_id === me.id && x.grant_key === g);
+const tgt = id => targets.find(t => t.id === id);
+const canTalk = y => { if (y.status && y.status !== 'active') return false; if (isDir()) return true; if (me.department_id && me.department_id === y.department_id) return true; if (me.bureau_role === 'dept_head' && (y.bureau_role === 'ceo' || y.bureau_role === 'assistant' || hasG('depts'))) return true; return msgs.some(m => m.sender_id === y.id && m.recipient_id === me.id); };
 const openDm = id => { tab = 'msg'; conv = 'dm:' + id; render(); };
-const convMsgs = k => msgs.filter(m => convKey(m) === k);
+const convMsgs = k => k.startsWith('ext:') ? ext.filter(x => x.profile_id === k.slice(4)).map(x => ({ id: x.id, sender_id: x.from_bureau ? me.id : x.profile_id, kind: 'text', body: x.body, title: '', created_at: x.created_at })) : msgs.filter(m => convKey(m) === k);
 async function tMsg() {
   const cs = convs(); if (!conv || !cs.some(c => c.key === conv)) conv = (cs[0] || {}).key || null;
   const unread = k => convMsgs(k).filter(m => m.sender_id !== me.id && (!reads[k] || new Date(m.created_at) > new Date(reads[k]))).length;
   const list = conv ? convMsgs(conv) : [], cur = cs.find(c => c.key === conv);
   if (conv) { const last = list[list.length - 1]; if (last && unread(conv)) { reads[conv] = new Date().toISOString(); rpc('bureau_mark_read', { p_key: conv }).catch(() => {}); setTimeout(renderNav, 0); } }
   const canWrite = conv && conv !== 'dm:sys';
-  const bubbles = await Promise.all(list.map(async m => `<div class="msg ${m.sender_id === me.id ? 'mine' : ''}"><small><b>${esc(m.is_system ? 'Direction ADG' : (person(m.sender_id) || {}).full_name || '—')}</b> · ${fmtT(m.created_at)}</small><br>${m.kind === 'dossier' ? `🗂 <b>${esc(m.title)}</b>${m.file_path ? ` — <a href="${esc(await signed(m.file_path))}" target="_blank">ouvrir le fichier</a>` : ''}<br>` : ''}<span style="white-space:pre-line">${esc(m.body)}</span></div>`));
-  return `<p class="hello">Messagerie</p><div class="split"><div class="card convs">${cs.map(c => `<button class="cv ${c.key === conv ? 'on' : ''}" onclick="BU.setConv('${c.key}')">${esc(c.label)}${unread(c.key) ? `<span class="bd">${unread(c.key)}</span>` : ''}</button>`).join('') || '<p class="mu">Aucune conversation.</p>'}</div>
+  const pickT = targets.filter(t => !cs.some(c => c.key === 'ext:' + t.id));
+  const picker = pickT.length ? `<select style='margin-top:8px' onchange='if(this.value)BU.openExt(this.value)'><option value=''>➕ Écrire à un manager ou un ambassadeur…</option>${pickT.map(t => `<option value='${t.id}'>${esc((t.role === 'manager' ? 'Manager · ' : 'Ambassadeur · ') + t.full_name)}</option>`).join('')}</select>` : '';
+  const bubbles = await Promise.all(list.map(async m => `<div class="msg ${m.sender_id === me.id ? 'mine' : ''}"><small><b>${esc(m.is_system ? 'Direction ADG' : (person(m.sender_id) || tgt(m.sender_id) || {}).full_name || '—')}</b> · ${fmtT(m.created_at)}</small><br>${m.kind === 'dossier' ? `🗂 <b>${esc(m.title)}</b>${m.file_path ? ` — <a href="${esc(await signed(m.file_path))}" target="_blank">ouvrir le fichier</a>` : ''}<br>` : ''}<span style="white-space:pre-line">${esc(m.body)}</span></div>`));
+  return `<p class="hello">Messagerie</p><div class="split"><div class="card convs">${cs.map(c => `<button class="cv ${c.key === conv ? 'on' : ''}" onclick="BU.setConv('${c.key}')">${esc(c.label)}${unread(c.key) ? `<span class="bd">${unread(c.key)}</span>` : ''}</button>`).join('') || '<p class="mu">Aucune conversation.</p>'}${picker}</div>
   <div class="card"><h2>${esc(cur ? cur.label : '')}</h2><div class="msgs" id="ml">${bubbles.join('') || '<p class="mu">Aucun message.</p>'}</div>${canWrite ? `<form onsubmit="BU.send(event)" style="margin-top:8px"><textarea id="mT" rows="2" placeholder="Écrire un message…"></textarea><div class="acts"><button class="p" style="width:auto">Envoyer</button><button type="button" class="s" onclick="BU.dossierModal()">🗂 Envoyer un dossier</button></div></form>` : ''}</div></div>`;
 }
 const setConv = k => { conv = k; render(); };
 async function send(e) {
   e.preventDefault(); const t = $('#mT').value.trim(); if (!t) return;
-  act(async () => { await rpc('bureau_send', { p_to: conv.startsWith('dm:') ? conv.slice(3) : null, p_dept: conv.startsWith('dept:') ? conv.slice(5) : null, p_kind: 'text', p_body: t }); await loadMsgs(); render(); });
+  act(async () => { if (conv.startsWith('ext:')) await rpc('bureau_ext_send', { p_profile: conv.slice(4), p_body: t }); else await rpc('bureau_send', { p_to: conv.startsWith('dm:') ? conv.slice(3) : null, p_dept: conv.startsWith('dept:') ? conv.slice(5) : null, p_kind: 'text', p_body: t }); await loadMsgs(); render(); });
 }
 function dossierModal() {
+  if (conv.startsWith('ext:')) return toast('Les dossiers sont réservés aux échanges internes du Bureau.');
   modal(`<h2>🗂 Envoyer un dossier</h2><form onsubmit="BU.sendDossier(event)"><input id="dT" placeholder="Titre du dossier *" required><textarea id="dB" rows="3" placeholder="Note (optionnel)"></textarea><span class="lb">Fichier (PDF, Word ou image, 10 Mo max)</span><input id="dF" type="file" accept=".pdf,.doc,.docx,image/*"><p class="err" id="dE"></p><button class="p" id="dBt">Envoyer</button><button type="button" class="s" style="width:100%;margin-top:8px" onclick="BU.closeModal()">Annuler</button></form>`);
 }
 async function sendDossier(e) {
@@ -284,6 +300,6 @@ async function tDos() {
   return `<p class="hello">Dossiers</p><div class="card"><p class="mu" style="margin:0 0 8px"><small>Dossiers reçus et envoyés. Pour en envoyer un, ouvrez la Messagerie puis « Envoyer un dossier ».</small></p>${rows.join('') || '<p class="mu">Aucun dossier pour le moment.</p>'}<button class="s" onclick="BU.go('msg')">Aller à la messagerie</button></div>`;
 }
 
-window.BU = { boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
+window.BU = { setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
 boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.classList.add('off'); setTimeout(() => s.remove(), 500); } }, 600));
 })();
