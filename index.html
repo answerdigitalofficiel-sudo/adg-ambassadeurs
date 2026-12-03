@@ -762,6 +762,7 @@ function renderMgr() {
       (p2.length ? `<div class="sec">Étape 2 — Dossiers à vérifier (${p2.length})</div><div class="card">${p2.map(a => row(a, `<button class="s" onclick="viewKyc('${a.id}')">Voir le dossier</button>`)).join('')}</div>` : '') +
       `<div class="sec">Mon équipe (${rest.length})</div><div class="card"><div style="margin-bottom:8px">${usdBtn}</div>${teamList(rest, D.sales, D.led, 'mgr')}</div>`;
   }
+  if (tab === 'bur' && window.ADG_BI) body = ADG_BI.html();
   if (tab === 'goals') body = instrHtml() + teamGoalsHtml(D.team);
   if (tab === 'sales') body = `<div class="card"><h2>Ventes de mon équipe (${D.sales.length})</h2>${D.sales.map(s => `<div class="row"><div><b>${esc(s.client_name)}</b> ${tag(s.status)}<br><small>${esc(s.apps?.name || '—')} · ${s.payment_method === 'cash' ? '💵 Cash' : '📱 Mobile money'} · ${fmtD(s.created_at)}</small><br><small>👤 ${esc(s.profiles?.full_name || '—')}</small></div></div>`).join('') || '<p class="mu">Aucune vente pour le moment.</p>'}</div>`;
   if (tab === 'pts') {
@@ -772,7 +773,7 @@ function renderMgr() {
       <div class="card"><h2>Détail</h2>${D.mled.map(l => `<div class="row"><div><b>${esc(l.profiles?.full_name || 'Ambassadeur')}</b><br><small>${esc(l.sales?.client_name || '')} · ${esc(l.sales?.apps?.name || '')} · ${fmtD(l.created_at)}</small></div><b class="up">${showUsd ? usd(l.usd) : '+' + l.points}</b></div>`).join('') || '<p class="mu">—</p>'}</div>`;
   }
   $('#app').innerHTML = shell('Manager — ' + esc(D.univ?.name || 'Université'), body,
-    `<nav>${[['home', '🏠 Accueil'], ['team', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['sales', '🧾 Ventes'], ['goals', '🎯 Objectifs'], ['pts', '⭐ Points']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderMgr()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '🏠 Accueil'], ['team', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['sales', '🧾 Ventes'], ['goals', '🎯 Objectifs'], ['pts', '⭐ Points'], ['bur', '📨 Bureau']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderMgr()">${l}</button>`).join('')}</nav>`);
   if (tab === 'goals') drawTeamGoals(D.team);
   if (tab === 'home') drawChart('c1', { type: 'line', data: { labels: ms.map(label), datasets: [{ label: 'Points', data: ms.map(msum), borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,.25)', fill: true, tension: .3 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
 }
@@ -987,5 +988,6 @@ boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.class
 </script>
 <script src="onboarding.js?v=1"></script>
 <script src="reunion.js?v=2"></script>
+<script src="bureau-inbox.js?v=1"></script>
 </body>
 </html>
