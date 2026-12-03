@@ -108,10 +108,21 @@ function tabsList() {
   const u = unreadCount(); t.push(['msg', '💬 Messagerie' + (u ? `<span class="bd">${u}</span>` : '')], ['dos', '🗂 Dossiers']);
   return t;
 }
-function renderNav() { const n = $('nav'); if (n) n.innerHTML = tabsList().map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="BU.go('${k}')">${l}</button>`).join(''); }
-function go(k) { tab = k; sub = null; render(); }
+function renderNav() { const bm = $('#bmenu'); if (bm) { const c = unreadCount() + openTk; bm.innerHTML = '☰' + (c ? `<span class='bd'>${c}</span>` : ''); } if (document.getElementById('bdrop')) menu(true); const n = $('nav'); if (n) n.innerHTML = tabsList().map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="BU.go('${k}')">${l}</button>`).join(''); }
+function go(k) { const d = document.getElementById('bdrop'); if (d) d.remove(); tab = k; sub = null; render(); }
+const ADM = [['home', '📊 Stats'], ['sales', '🧾 Ventes'], ['ambs', '👥 Équipe'], ['univ', '🏫 Universités'], ['pay', '💰 Paie'], ['goals', '🎯 Objectifs'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['apps', '⚙️ Réglages']];
+function adm(k) { try { localStorage.setItem('adg-open-tab', k); } catch (e) { /* ignoré */ } location.href = '../'; }
+function menu(keep) {
+  const old = document.getElementById('bdrop');
+  if (old && !keep) { old.remove(); return; }
+  if (old) old.remove();
+  const d = document.createElement('div'); d.id = 'bdrop'; d.className = 'drop';
+  d.innerHTML = `<div class='dh'>ADG Bureau</div>${tabsList().map(([k, l]) => `<button class='${tab === k ? 'on' : ''}' data-k='${k}' onclick='BU.go(this.dataset.k)'>${l}</button>`).join('')}${adminProf ? `<div class='dh'>Administration</div>${ADM.map(([k, l]) => `<button data-k='${k}' onclick='BU.adm(this.dataset.k)'>${l}</button>`).join('')}` : ''}<div class='dh'></div><button onclick='BU.logout()'>⎋ Déconnexion</button>`;
+  document.body.appendChild(d);
+}
+document.addEventListener('click', e => { const d = document.getElementById('bdrop'); if (d && !d.contains(e.target) && !(e.target.closest && e.target.closest('#bmenu'))) d.remove(); });
 async function render() {
-  $('#app').innerHTML = `<header><div class="brand">${LOGO(34)}<div><b>ADG Bureau</b><small>by Answer Digital</small></div></div><div><span class="who">${esc(me.full_name)} · ${esc(ROLE[me.bureau_role])}</span>${adminProf ? `<button onclick="location.href='../'">⚙ Administration</button>` : ''}<button onclick="BU.logout()">Déconnexion</button></div></header><nav></nav><main id="bm"></main>`;
+  $('#app').innerHTML = `<header><div class="brand">${LOGO(34)}<div><b>ADG Bureau</b><small>by Answer Digital</small></div></div><div><span class="who">${esc(me.full_name)} · ${esc(ROLE[me.bureau_role])}</span><button id="bmenu" class="burger" aria-label="Menu" onclick="BU.menu()">☰</button></div></header><main id="bm"></main>`;
   renderNav(); const m = $('#bm'); m.innerHTML = '<p class="mu">Chargement…</p>';
   try { m.innerHTML = await ({ home: tHome, org: tOrg, com: tCom, fin: tFin, cli: tCli2, msg: tMsg, dos: tDos }[tab])(); } catch (e) { m.innerHTML = `<div class="card"><p class="err">${esc(errT(e))}</p></div>`; }
   const ml = $('#ml'); if (ml) ml.scrollTop = ml.scrollHeight;
@@ -340,6 +351,6 @@ async function tDos() {
   return `<p class="hello">Dossiers</p><div class="card"><p class="mu" style="margin:0 0 8px"><small>Dossiers reçus et envoyés. Pour en envoyer un, ouvrez la Messagerie puis « Envoyer un dossier ».</small></p>${rows.join('') || '<p class="mu">Aucun dossier pour le moment.</p>'}<button class="s" onclick="BU.go('msg')">Aller à la messagerie</button></div>`;
 }
 
-window.BU = { client, clientMsg, setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
+window.BU = { menu, adm, client, clientMsg, setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
 boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.classList.add('off'); setTimeout(() => s.remove(), 500); } }, 600));
 })();
