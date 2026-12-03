@@ -73,7 +73,7 @@ async function boot() {
   const { data: { session } } = await sb.auth.getSession(); if (!session) return loginScreen();
   try { await rpc('bureau_ensure_direction'); } catch (e) { /* ignoré si pas administrateur */ }
   const { data } = await sb.from('bureau_members').select('*').eq('user_id', session.user.id).maybeSingle();
-  if (!data) { await sb.auth.signOut(); return loginScreen('Ce compte n\u2019est pas rattaché à ADG Bureau. Utilisez le lien d\u2019invitation de la direction.'); }
+  if (!data) { const pf = await sb.from('profiles').select('id').eq('id', session.user.id).maybeSingle(); if (pf.data) { location.replace('../'); return; } await sb.auth.signOut(); return loginScreen('Ce compte n\u2019est pas rattaché à ADG Bureau. Utilisez le lien d\u2019invitation de la direction.'); }
   if (data.status !== 'active') { await sb.auth.signOut(); return loginScreen('Votre accès à ADG Bureau est suspendu. Contactez la direction.'); }
   me = data; tab = 'home'; sub = null; conv = null;
   await loadBase(); render(); subscribe();
