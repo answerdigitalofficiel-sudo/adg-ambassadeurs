@@ -18,7 +18,7 @@
 
   /* ---------- bouton flottant ---------- */
   var st = document.createElement('style');
-  st.textContent = '#rmFab{position:fixed;right:14px;bottom:88px;z-index:20;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:11px 14px;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.35);display:none}' +
+  st.textContent = '#rmFab{position:fixed;right:14px;bottom:136px;z-index:20;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:11px 14px;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.35);display:none}' +
     '#rmFab.live{border-color:#e74c3c}#rmFab b{color:#e74c3c}' +
     '#rmBox pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:13px;line-height:1.5;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;max-height:55vh;overflow:auto}' +
     '#rmBox .rec{color:#e74c3c;font-weight:700}#rmBox .chkrow{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:14px}#rmBox .chkrow input{width:auto;margin:0}';
