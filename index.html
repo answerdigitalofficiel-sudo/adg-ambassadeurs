@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1f3c">
-<meta name="description" content="ADG Ambassadeurs — le programme ambassadeurs d'Answer Digital">
+<meta name="description" content="ADG Bureau — l'organisation d'Answer Digital : direction, départements et ambassadeurs">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ADG Ambassadeurs">
+<meta name="apple-mobile-web-app-title" content="ADG Bureau">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>ADG Ambassadeurs — Answer Digital</title>
+<title>ADG Bureau — Answer Digital</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
@@ -164,13 +164,13 @@ async function signed(path) { if (!path) return ''; const { data } = await sb.st
 const CELLS = [[2,0,'#a3e635'],[3,0,'#bef264'],[4,0,'#bef264'],[1,1,'#4ade80'],[2,1,'#a3e635'],[3,1,'#a3e635'],[4,1,'#bef264'],[1,2,'#4ade80'],[2,2,'#4ade80'],[3,2,'#a3e635'],[0,3,'#2dd4bf'],[1,3,'#2dd4bf'],[2,3,'#4ade80'],[0,4,'#22d3ee']];
 const LOGO = (s = 32, anim = false) => `<svg class="${anim ? 'an' : ''}" width="${s}" height="${s}" viewBox="0 0 325 325" aria-label="Answer Digital">${CELLS.map(([c, r, f], i) => `<rect x="${c * 67}" y="${r * 67}" width="58" height="58" rx="13" fill="${f}" ${anim ? `style="animation-delay:${i * 0.06}s"` : ''}/>`).join('')}</svg>`;
 const sig = () => `<div class="sig">${LOGO(18)}<span><b>Answer Digital</b> · Technology. Innovation. Solutions.</span></div>`;
-$('#splash').innerHTML = `${LOGO(110, true)}<div class="w1">ANSWER</div><div class="w2">DIGITAL</div><div class="cyl"></div><div class="w3">ADG Ambassadeurs</div>`;
-const shell = (title, body, navHtml = '') => `<header><div class="brand">${LOGO(34)}<div><b>ADG Ambassadeurs</b><small>by Answer Digital</small></div></div><div>${avatarUrl ? `<img class="av" src="${esc(avatarUrl)}" alt="">` : ''}${me && me.role === 'ambassador' && me.stage === 'active' ? '<button onclick="startTour()" title="Guide">?</button>' : ''}<button onclick="openShare()" title="Partager l'application" aria-label="Partager l'application">📲</button><button id="inst" onclick="installApp()" style="display:${deferredInstall || !(window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? '' : 'none'}">Installer</button><button onclick="logout()">Déconnexion</button></div></header><main><p class="hello">${title}</p>${body}${sig()}</main>${navHtml}`;
+$('#splash').innerHTML = `${LOGO(110, true)}<div class="w1">ANSWER</div><div class="w2">DIGITAL</div><div class="cyl"></div><div class="w3">ADG Bureau</div>`;
+const shell = (title, body, navHtml = '') => `<header><div class="brand">${LOGO(34)}<div><b>ADG Bureau</b><small>by Answer Digital</small></div></div><div>${avatarUrl ? `<img class="av" src="${esc(avatarUrl)}" alt="">` : ''}${me && me.role === 'admin' ? '<button onclick="location.href=\'bureau/\'" title="Organisation de l\'entreprise">🏛 Bureau</button>' : ''}${me && me.role === 'ambassador' && me.stage === 'active' ? '<button onclick="startTour()" title="Guide">?</button>' : ''}<button onclick="openShare()" title="Partager l'application" aria-label="Partager l'application">📲</button><button id="inst" onclick="installApp()" style="display:${deferredInstall || !(window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? '' : 'none'}">Installer</button><button onclick="logout()">Déconnexion</button></div></header><main><p class="hello">${title}</p>${body}${sig()}</main>${navHtml}`;
 
 /* ---------- AUTH ---------- */
 function showAuth(err = '') {
   if (authMode === 'signup' && !univLoaded) { univLoaded = 1; sb.rpc('list_universities').then(r => { univs = r.data || []; showAuth(err); }); }
-  $('#app').innerHTML = `<div class="auth"><div class="authbrand">${LOGO(84, true)}<div class="w1">ANSWER</div><div class="w2">DIGITAL</div><div class="cyl"></div><div class="w3">Technology. Innovation. Solutions.</div></div><div class="card"><h2 style="text-align:center">ADG Ambassadeurs</h2>
+  $('#app').innerHTML = `<div class="auth"><div class="authbrand">${LOGO(84, true)}<div class="w1">ANSWER</div><div class="w2">DIGITAL</div><div class="cyl"></div><div class="w3">Technology. Innovation. Solutions.</div></div><div class="card"><h2 style="text-align:center">ADG Bureau</h2>
   <div class="tabs"><button class="s" onclick="authMode='login';showAuth()" ${authMode === 'login' ? 'style="border-color:var(--ac)"' : ''}>Connexion</button>
   <button class="s" onclick="authMode='signup';showAuth()" ${authMode === 'signup' ? 'style="border-color:var(--ac)"' : ''}>Inscription</button></div>
   <form onsubmit="doAuth(event)" oninput="authSave()" onchange="authSave()">
@@ -206,7 +206,7 @@ async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return showAuth();
   const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
-  if (error || !data) return showAuth('Profil introuvable.');
+  if (error || !data) { try { const bm = await sb.from('bureau_members').select('id').eq('user_id', session.user.id).maybeSingle(); if (bm.data) { location.href = 'bureau/'; return; } } catch (e) { /* Bureau pas encore installé */ } return showAuth('Profil introuvable.'); }
   me = data; tab = 'home'; openReq = null;
   try { localStorage.removeItem('adg_auth_draft'); } catch (e) { /* ignore */ }
   avatarUrl = me.avatar_path ? await signed(me.avatar_path) : '';
@@ -664,7 +664,7 @@ function adgBanned(p, email) {
   return p.role === 'ambassador' && !!p.created_at && new Date(p.created_at) < new Date(ADG_CUTOFF) && !adgAllowed(p, email);
 }
 async function adgBannedScreen() {
-  $('#app').innerHTML = shell('Accès refusé', "<div class='card'><h2>⛔ Accès retiré</h2><p>Votre accès à ADG Ambassadeurs a été retiré. Contactez l'administration d'Answer Digital.</p></div>");
+  $('#app').innerHTML = shell('Accès refusé', "<div class='card'><h2>⛔ Accès retiré</h2><p>Votre accès à ADG Bureau a été retiré. Contactez l'administration d'Answer Digital.</p></div>");
   try { await sb.auth.signOut(); } catch (e) {}
   me = null; avatarUrl = '';
 }
