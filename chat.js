@@ -157,6 +157,7 @@
     S.cur = { type, id, key, canWrite: type === 'g' || !p || p.can_write !== false, name: type === 'g' ? 'Équipe ' + (S.univs[id] || '') : (p ? p.full_name : 'Contact'), sub: type === 'g' ? (S.dir.filter(x => x.same_team && x.role !== 'admin').length + 1) + ' membres' : (p ? poste(p) + (p.role !== 'admin' && p.university_name ? ' · ' + p.university_name : '') : '') };
     S.view = 'thread';
     $q('#chBack').style.visibility = 'visible'; $q('#chTitle').textContent = S.cur.name; $q('#chSub').textContent = S.cur.sub;
+    try { const old = $q('#chCall'); if (old) old.remove(); if (S.cur.type === 'u' && window.ADG_CALL) { const cb = document.createElement('button'); cb.id = 'chCall'; cb.type = 'button'; cb.textContent = '📞'; cb.title = 'Appeler (audio, sans enregistrement)'; cb.setAttribute('aria-label', 'Appeler'); cb.style.cssText = 'margin-left:8px;border:0;background:none;font-size:20px;width:auto;padding:0 6px;cursor:pointer;box-shadow:none'; cb.onclick = function () { ADG_CALL.call({ profile: S.cur.id, label: S.cur.name }); }; $q('#chTitle').insertAdjacentElement('afterend', cb); } } catch (e) { /* appel facultatif */ }
     $q('#chBody').innerHTML = `<div class='chmsgs' id='chMsgs'></div>`;
     renderComposer(); renderThread(true); markRead(key);
   }
