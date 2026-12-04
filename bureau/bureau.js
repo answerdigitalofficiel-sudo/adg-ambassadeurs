@@ -388,7 +388,7 @@ let siteEditId = null, siteList = [], siteSeen = {};
 const SITE_ALERT = ['whatsapp', 'devis', 'welcome', 'form', 'call', 'mail'];
 const SITE_ICON = { page: '📄', section: '👁', click: '🖱', whatsapp: '💬', call: '📞', mail: '✉️', devis: '📝', form: '🧾', welcome: '👋' };
 const LK = 'display:inline-block;padding:9px 13px;border-radius:10px;font-weight:700;text-decoration:none;font-size:14px;';
-const waNum = p => { const raw = String(p || '').trim(); let d = raw.replace(/[^0-9]/g, ''); if (raw.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '243' + d.slice(1); return d; };
+const waNum = p => { const raw = String(p || '').trim(); let d = raw.replace(/[^0-9]/g, ''); if (raw.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '243' + d.slice(1); else if (d.length === 9) d = '243' + d; return d; };
 const siteDur = (a, b) => { const s = Math.max(0, Math.round((new Date(b) - new Date(a)) / 1000)); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s'; };
 const siteDev = d => d === 'mobile' ? 'Mobile' : d === 'tablet' ? 'Tablette' : 'Ordinateur';
 const siteTime = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
