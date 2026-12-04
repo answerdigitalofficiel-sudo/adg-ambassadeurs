@@ -76,6 +76,7 @@ async function boot() {
   if (!data) { const pf = await sb.from('profiles').select('id').eq('id', session.user.id).maybeSingle(); if (pf.data) { location.replace('../'); return; } await sb.auth.signOut(); return loginScreen('Ce compte n\u2019est pas rattaché à ADG Bureau. Utilisez le lien d\u2019invitation de la direction.'); }
   if (data.status !== 'active') { await sb.auth.signOut(); return loginScreen('Votre accès à ADG Bureau est suspendu. Contactez la direction.'); }
   me = data; tab = 'home'; sub = null; conv = null;
+  if (window.ADG_CALL) ADG_CALL.init(sb, session.user.id);
   const pr = await sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle(); adminProf = !!(pr.data && pr.data.role === 'admin');
   await loadBase(); render(); subscribe();
 }
@@ -301,6 +302,12 @@ async function client(id) {
     <button class='s' style='width:100%;margin-top:6px' onclick='BU.closeModal()'>Fermer</button>`);
   });
 }
+function callCur() {
+  if (!window.ADG_CALL) return alert('Appel indisponible.');
+  if (conv && conv.startsWith('ext:')) { const t = tgt(conv.slice(4)) || {}; ADG_CALL.call({ profile: conv.slice(4), label: t.full_name }); }
+  else if (conv && conv.startsWith('dm:') && conv !== 'dm:sys') { const p = person(conv.slice(3)) || {}; ADG_CALL.call({ member: conv.slice(3), label: p.full_name }); }
+  else alert('Les appels se font en tête-à-tête : ouvrez une conversation avec une personne.');
+}
 const pickImg = () => $('#imgF').click();
 async function sendImg(inp) { const f = inp.files[0]; if (!f) return; act(async () => { const p = await upload(f, 'img'); await rpc('bureau_ext_send_media', { p_profile: conv.slice(4), p_kind: 'image', p_path: p, p_dur: null, p_body: '' }); await loadMsgs(); render(); }, 'Image envoyée'); }
 let recS = null;
@@ -358,7 +365,7 @@ async function tMsg() {
   const picker = pickT.length ? `<select style='margin-top:8px' onchange='if(this.value)BU.openExt(this.value)'><option value=''>➕ Écrire à un manager ou un ambassadeur…</option>${pickT.map(t => `<option value='${t.id}'>${esc((t.role === 'manager' ? 'Manager · ' : 'Ambassadeur · ') + t.full_name)}</option>`).join('')}</select>` : '';
   const bubbles = await Promise.all(list.map(async m => `<div class="msg ${m.sender_id === me.id ? 'mine' : ''}"><small><b>${esc(m.is_system ? 'ADG Bureau' : (person(m.sender_id) || tgt(m.sender_id) || {}).full_name || '—')}</b> · ${fmtT(m.created_at)}</small><br>${m.kind === 'dossier' ? `🗂 <b>${esc(m.title)}</b>${m.file_path ? ` — <a href="${esc(await signed(m.file_path))}" target="_blank">ouvrir le fichier</a>` : ''}<br>` : ''}<span style="white-space:pre-line">${esc(m.body)}</span>${m.kind === 'image' && m.file_path ? `<br><img src='${esc(await signed(m.file_path))}' style='max-width:100%;border-radius:10px;margin-top:4px'>` : ''}${m.kind === 'audio' && m.file_path ? `<br><audio controls preload='none' src='${esc(await signed(m.file_path))}' style='max-width:100%'></audio> <small>${m.duration_sec || 0} s</small>` : ''}</div>`));
   return `<p class="hello">Messagerie</p><div class="split"><div class="card convs">${cs.map(c => `<button class="cv ${c.key === conv ? 'on' : ''}" onclick="BU.setConv('${c.key}')">${esc(c.label)}${unread(c.key) ? `<span class="bd">${unread(c.key)}</span>` : ''}</button>`).join('') || '<p class="mu">Aucune conversation.</p>'}${picker}</div>
-  <div class="card"><h2>${esc(cur ? cur.label : '')}</h2><div class="msgs" id="ml">${bubbles.join('') || '<p class="mu">Aucun message.</p>'}</div>${canWrite ? `<form onsubmit="BU.send(event)" style="margin-top:8px"><textarea id="mT" rows="2" placeholder="Écrire un message…"></textarea><div class="acts"><button class="p" style="width:auto">Envoyer</button><button type="button" class="s" onclick="BU.dossierModal()">🗂 Envoyer un dossier</button>${conv.startsWith('ext:') ? `<button type='button' class='s' onclick='BU.pickImg()'>📷 Image</button><button type='button' class='s' id='recB' onclick='BU.rec()'>🎤 Vocal</button><input id='imgF' type='file' accept='image/*' style='display:none' onchange='BU.sendImg(this)'>` : ''}</div></form>` : ''}</div></div>`;
+  <div class="card"><h2>${esc(cur ? cur.label : '')}</h2><div class="msgs" id="ml">${bubbles.join('') || '<p class="mu">Aucun message.</p>'}</div>${canWrite ? `<form onsubmit="BU.send(event)" style="margin-top:8px"><textarea id="mT" rows="2" placeholder="Écrire un message…"></textarea><div class="acts"><button class="p" style="width:auto">Envoyer</button><button type="button" class="s" onclick="BU.dossierModal()">🗂 Envoyer un dossier</button>${conv.startsWith('dept:') ? '' : `<button type='button' class='s' onclick='BU.callCur()'>📞 Appeler</button>`}${conv.startsWith('ext:') ? `<button type='button' class='s' onclick='BU.pickImg()'>📷 Image</button><button type='button' class='s' id='recB' onclick='BU.rec()'>🎤 Vocal</button><input id='imgF' type='file' accept='image/*' style='display:none' onchange='BU.sendImg(this)'>` : ''}</div></form>` : ''}</div></div>`;
 }
 const setConv = k => { conv = k; render(); };
 async function send(e) {
@@ -418,6 +425,6 @@ const SITE_BU = {
     await act(async () => { await rpc('ceo_site_post_delete', { p_id: id }); await render(); }, 'Publication supprimée.');
   },
 };
-window.BU = { ...SITE_BU, pickImg, sendImg, rec, menu, adm, client, clientMsg, setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
+window.BU = { ...SITE_BU, callCur, pickImg, sendImg, rec, menu, adm, client, clientMsg, setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
 boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.classList.add('off'); setTimeout(() => s.remove(), 500); } }, 600));
 })();
