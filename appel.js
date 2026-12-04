@@ -1,0 +1,112 @@
+/* ADG — appels audio 1 à 1 (WebRTC via PeerJS). SANS ENREGISTREMENT : seuls le début, la fin et la durée sont notés dans le suivi. */
+(function () {
+  'use strict';
+  if (window.ADG_CALL) return;
+  var ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' },
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }];
+  var S = { sb: null, uid: null, peer: null, stream: null, id: null, t0: 0, tm: null, ring: null, ctx: null, busy: false, muted: false, seen: {}, to: null };
+  var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var client = function () { return S.sb || (typeof sb !== 'undefined' ? sb : null); };
+  var myId = function () { return S.uid || (typeof me !== 'undefined' && me ? me.id : null); };
+  function lib() {
+    return new Promise(function (ok, ko) {
+      if (window.Peer) return ok();
+      var s = document.createElement('script'); s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = ok; s.onerror = function () { ko(new Error('Appel indisponible (réseau).')); }; document.head.appendChild(s);
+    });
+  }
+  function ringStart() {
+    try {
+      var C = window.AudioContext || window.webkitAudioContext; if (!C) return; S.ctx = new C();
+      var beep = function () { var o = S.ctx.createOscillator(), g = S.ctx.createGain(); o.frequency.value = 440; g.gain.value = 0.08; o.connect(g); g.connect(S.ctx.destination); o.start(); setTimeout(function () { try { o.stop(); } catch (e) {} }, 400); };
+      beep(); S.ring = setInterval(beep, 1500);
+    } catch (e) { /* sonnerie facultative */ }
+  }
+  function ringStop() { if (S.ring) clearInterval(S.ring); S.ring = null; try { if (S.ctx) S.ctx.close(); } catch (e) {} S.ctx = null; }
+  function ui(html) {
+    var d = document.getElementById('adgCall');
+    if (!d) { d = document.createElement('div'); d.id = 'adgCall'; d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(7,20,42,.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,sans-serif;text-align:center;padding:20px'; document.body.appendChild(d); }
+    d.innerHTML = html; return d;
+  }
+  var BTN = 'border:0;border-radius:50px;padding:14px 26px;font-size:16px;font-weight:700;cursor:pointer;width:auto;margin:0 6px';
+  function cleanup() {
+    clearInterval(S.tm); clearTimeout(S.to); ringStop();
+    try { if (S.peer) S.peer.destroy(); } catch (e) {} S.peer = null;
+    try { if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} S.stream = null;
+    var d = document.getElementById('adgCall'); if (d) d.remove();
+    S.busy = false; S.id = null; S.muted = false;
+  }
+  function ended(why) { var id = S.id; cleanup(); if (id) client().rpc('call_end', { p_id: id }).then(function () {}, function () {}); if (why) alert(why); }
+  function inCall(name) {
+    ringStop(); S.t0 = Date.now(); clearTimeout(S.to);
+    var draw = function () {
+      var s = Math.round((Date.now() - S.t0) / 1000), t = Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+      ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(name) + '</div><div style="color:#a3e635">En communication · ' + t + '</div><div style="font-size:12px;opacity:.7">Appel audio privé, non enregistré</div><div><button style="' + BTN + 'background:#334155;color:#fff" onclick="ADG_CALL.mute()">' + (S.muted ? '🔇 Micro coupé' : '🎤 Couper le micro') + '</button><button style="' + BTN + 'background:#dc2626;color:#fff" onclick="ADG_CALL.hang()">Raccrocher</button></div>');
+      var a = document.getElementById('adgRemote'); if (!a) { a = document.createElement('audio'); a.id = 'adgRemote'; a.autoplay = true; document.getElementById('adgCall').appendChild(a); if (S.remote) a.srcObject = S.remote; }
+    };
+    draw(); S.tm = setInterval(function () { if (document.getElementById('adgCall')) { var keep = document.getElementById('adgRemote'); var s = Math.round((Date.now() - S.t0) / 1000); var el = document.getElementById('adgCall').children[2]; if (el) el.textContent = 'En communication · ' + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); } }, 1000);
+  }
+  function attach(mc, name) {
+    mc.on('stream', function (rs) { S.remote = rs; inCall(name); var a = document.getElementById('adgRemote'); if (a) a.srcObject = rs; });
+    mc.on('close', function () { if (S.id) ended(); });
+    mc.on('error', function () { if (S.id) ended('La communication a été interrompue.'); });
+  }
+  function mic() { return navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ audio: true }) : Promise.reject(new Error('Micro indisponible')); }
+
+  /* ---- Appeler ---- */
+  function call(o) {
+    if (S.busy) return; if (!client()) return alert('Appel indisponible.');
+    S.busy = true;
+    mic().then(function (stream) {
+      S.stream = stream;
+      return client().rpc('call_start', { p_profile: o.profile || null, p_member: o.member || null });
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      var c = r.data, name = c.name || o.label || ''; S.id = c.id;
+      ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(name) + '</div><div style="color:#a3e635">Appel en cours… ça sonne</div><div><button style="' + BTN + 'background:#dc2626;color:#fff" onclick="ADG_CALL.hang()">Annuler</button></div>');
+      ringStart();
+      return lib().then(function () {
+        S.peer = new window.Peer(c.id + '-c', { config: { iceServers: ICE } });
+        S.peer.on('call', function (mc) { mc.answer(S.stream); attach(mc, name); });
+        S.peer.on('error', function () { if (S.id && !S.t0) ended('Appel impossible pour le moment.'); });
+        S.to = setTimeout(function () { if (S.id && !document.getElementById('adgRemote')) ended('Pas de réponse.'); }, 50000);
+      });
+    }).catch(function (e) { var m = (e && e.message) || 'Appel impossible.'; var id = S.id; cleanup(); if (id) client().rpc('call_end', { p_id: id }); alert(/Permission|NotAllowed|denied/i.test(m) ? 'Micro refusé : autorisez le micro pour appeler.' : m); });
+  }
+
+  /* ---- Recevoir ---- */
+  function incoming(c) {
+    if (S.busy || S.seen[c.id]) return; S.seen[c.id] = 1; S.busy = true; S.id = c.id;
+    ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(c.caller_name) + '</div><div style="color:#a3e635">vous appelle…</div><div><button style="' + BTN + 'background:#16a34a;color:#fff" onclick="ADG_CALL.answer()">Répondre</button><button style="' + BTN + 'background:#dc2626;color:#fff" onclick="ADG_CALL.decline()">Refuser</button></div>');
+    ringStart(); S.callerName = c.caller_name;
+    S.to = setTimeout(function () { if (S.id === c.id && !S.t0) { cleanup(); } }, 55000);
+  }
+  function answer() {
+    var id = S.id; if (!id) return; ringStop(); clearTimeout(S.to);
+    mic().then(function (stream) {
+      S.stream = stream;
+      return client().rpc('call_answer', { p_id: id });
+    }).then(function (r) {
+      if (r.error || r.data === false) throw new Error('Cet appel n\u2019est plus disponible.');
+      ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(S.callerName) + '</div><div style="color:#a3e635">Connexion…</div>');
+      return lib().then(function () {
+        S.peer = new window.Peer(id + '-r', { config: { iceServers: ICE } });
+        S.peer.on('open', function () { var mc = S.peer.call(id + '-c', S.stream); attach(mc, S.callerName); });
+        S.peer.on('error', function () { if (S.id && !S.t0) ended('Connexion impossible.'); });
+        S.to = setTimeout(function () { if (S.id && !S.t0) ended('Connexion impossible.'); }, 25000);
+      });
+    }).catch(function (e) { var m = (e && e.message) || 'Impossible de répondre.'; var i = S.id; cleanup(); if (i) client().rpc('call_end', { p_id: i }); alert(/Permission|NotAllowed|denied/i.test(m) ? 'Micro refusé : autorisez le micro pour répondre.' : m); });
+  }
+  function decline() { var id = S.id; cleanup(); if (id) client().rpc('call_decline', { p_id: id }); }
+  function poll() {
+    if (S.busy || document.hidden || !myId() || !client()) return;
+    client().rpc('call_incoming').then(function (r) { if (!r.error && r.data && r.data.length) incoming(r.data[0]); });
+  }
+  window.ADG_CALL = {
+    init: function (c, u) { S.sb = c; S.uid = u; },
+    call: call, answer: answer, decline: decline, hang: function () { ended(); },
+    mute: function () { S.muted = !S.muted; if (S.stream) S.stream.getAudioTracks().forEach(function (t) { t.enabled = !S.muted; }); }
+  };
+  setInterval(poll, 5000);
+})();
