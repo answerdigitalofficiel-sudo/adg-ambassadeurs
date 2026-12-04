@@ -102,6 +102,7 @@ const unreadCount = () => msgs.filter(m => m.sender_id !== me.id && (!reads[conv
 function tabsList() {
   const t = [['home', '🏠 Accueil']];
   if (isDir()) t.push(['org', '🏛 Organisation']);
+  if (me.bureau_role === 'ceo') t.push(['site', '🌐 Site web']);
   if (hasKind('commercial')) t.push(['com', '📈 Commercial']);
   if (isDir() || myKind() === 'commercial') t.push(['suivi', '📊 Suivi']);
   if (hasKind('finance')) t.push(['fin', '💰 Finances']);
@@ -125,7 +126,7 @@ document.addEventListener('click', e => { const d = document.getElementById('bdr
 async function render() {
   $('#app').innerHTML = `<header><div class="brand">${LOGO(34)}<div><b>ADG Bureau</b><small>by Answer Digital</small></div></div><div><span class="who">${esc(me.full_name)} · ${esc(ROLE[me.bureau_role])}</span><button id="bmenu" class="burger" aria-label="Menu" onclick="BU.menu()">☰</button></div></header><main id="bm"></main>`;
   renderNav(); const m = $('#bm'); m.innerHTML = '<p class="mu">Chargement…</p>';
-  try { m.innerHTML = await ({ home: tHome, org: tOrg, com: tCom, fin: tFin, cli: tCli2, suivi: tSuivi, msg: tMsg, dos: tDos }[tab])(); } catch (e) { m.innerHTML = `<div class="card"><p class="err">${esc(errT(e))}</p></div>`; }
+  try { m.innerHTML = await ({ home: tHome, site: tSite, org: tOrg, com: tCom, fin: tFin, cli: tCli2, suivi: tSuivi, msg: tMsg, dos: tDos }[tab])(); } catch (e) { m.innerHTML = `<div class="card"><p class="err">${esc(errT(e))}</p></div>`; }
   const ml = $('#ml'); if (ml) ml.scrollTop = ml.scrollHeight;
 }
 const person = id => dir.find(p => p.id === id);
@@ -135,7 +136,7 @@ const deptName = id => (depts.find(d => d.id === id) || {}).name || '—';
 async function tHome() {
   const team = dir.filter(p => p.department_id && p.department_id === me.department_id);
   let h = `<p class="hello">Bonjour ${esc(me.full_name.split(' ')[0])}</p><div class="grid"><div class="kpi"><small>Rôle</small><b style="font-size:16px">${esc(ROLE[me.bureau_role])}</b></div><div class="kpi"><small>Département</small><b style="font-size:16px">${esc(isDir() ? 'Direction ADG' : deptName(me.department_id))}</b></div><div class="kpi"><small>Messages non lus</small><b>${unreadCount()}</b></div></div>`;
-  const sys = msgs.filter(m => m.is_system && !m.body.startsWith('🎟')).slice(0, 3);
+  const sys = msgs.filter(m => m.is_system && !m.body.startsWith('🎟') && !m.body.startsWith('🌐')).slice(0, 3);
   if (sys.length) h += `<div class="card"><h2>📨 Message de la direction</h2>${sys.map(m => `<p style="white-space:pre-line;margin:0 0 10px">${esc(m.body)}</p>`).join('')}</div>`;
   if (!isDir()) h += `<div class="card"><h2>👥 Mon équipe (${team.length})</h2>${team.map(p => `<div class="row"><div><b>${esc(p.full_name)}</b> ${p.bureau_role === 'dept_head' ? '<span class="tag t-validated">Responsable</span>' : ''}<br><small>${esc(p.email)} · <a href="${wa(p.phone)}" target="_blank">${esc(p.phone)}</a></small></div>${p.id !== me.id ? `<button class="s" onclick="BU.openDm('${p.id}')">💬</button>` : ''}</div>`).join('')}</div>`;
   else h += `<div class="card"><h2>Raccourcis</h2><div class="acts"><button class="s" onclick="BU.go('org')">🏛 Organiser l\u2019entreprise</button><button class="s" onclick="BU.go('msg')">💬 Messagerie</button></div></div>`;
@@ -382,6 +383,41 @@ async function tDos() {
   return `<p class="hello">Dossiers</p><div class="card"><p class="mu" style="margin:0 0 8px"><small>Dossiers reçus et envoyés. Pour en envoyer un, ouvrez la Messagerie puis « Envoyer un dossier ».</small></p>${rows.join('') || '<p class="mu">Aucun dossier pour le moment.</p>'}<button class="s" onclick="BU.go('msg')">Aller à la messagerie</button></div>`;
 }
 
-window.BU = { pickImg, sendImg, rec, menu, adm, client, clientMsg, setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
+/* ================= SITE WEB (CEO) ================= */
+let siteEditId = null;
+async function tSite() {
+  if (!me || me.bureau_role !== 'ceo') return `<div class='card'><p class='err'>Réservé au CEO.</p></div>`;
+  const [st, posts] = await Promise.all([rpc('ceo_site_stats'), rpc('ceo_site_posts_list')]);
+  const s = st || {}, list = posts || [];
+  const daily = Array.isArray(s.daily) ? s.daily : [];
+  const mx = Math.max(1, ...daily.map(d => d.visits || 0));
+  const bars = daily.map(d => `<div style='flex:1;text-align:center'><div style='height:60px;display:flex;align-items:flex-end'><div title='${esc(String(d.day).slice(0, 10))} : ${d.visits || 0}' style='width:100%;background:var(--ac);border-radius:4px 4px 0 0;height:${Math.max(4, Math.round((d.visits || 0) / mx * 100))}%'></div></div><small class='mu' style='font-size:9px'>${esc(String(d.day).slice(8, 10))}</small></div>`).join('');
+  const sm = msgs.filter(m => m.is_system && String(m.body).startsWith('🌐')).slice(0, 5);
+  const ed = list.find(p => p.id === siteEditId) || {};
+  let h = `<p class='hello'>Site web</p>`;
+  h += `<div class='grid'><div class='kpi'><small>Aujourd’hui</small><b>${s.today || 0}</b></div><div class='kpi'><small>7 jours</small><b>${s.week || 0}</b></div><div class='kpi'><small>30 jours</small><b>${s.month || 0}</b></div><div class='kpi'><small>Total visites</small><b>${s.total || 0}</b></div><div class='kpi'><small>Visiteurs uniques</small><b>${s.unique_total || 0}</b></div></div>`;
+  h += `<div class='card'><h2>🌐 Visites des 14 derniers jours</h2><div style='display:flex;gap:3px;align-items:flex-end'>${bars}</div><p class='mu' style='margin:8px 0 0'><small>Mis à jour : ${s.updated_at ? fmtT(s.updated_at) : '—'} (toutes les 5 minutes). Une visite = une session de 30 minutes.</small></p></div>`;
+  h += `<div class='card'><h2>✉️ Derniers messages reçus du site</h2>${sm.map(m => `<div class='box'><small>${fmtT(m.created_at)}</small><span style='white-space:pre-line'>${esc(m.body)}</span></div>`).join('') || `<p class='mu'>Aucun message pour le moment.</p>`}<button class='s' data-k='msg' onclick='BU.go(this.dataset.k)'>Ouvrir la messagerie</button></div>`;
+  h += `<div class='card'><h2>${ed.id ? '✏️ Modifier la publication' : '📣 Nouvelle publication sur le site'}</h2><input id='sp_title' placeholder='Titre' maxlength='160' value='${esc(ed.title || '')}'><textarea id='sp_body' rows='5' maxlength='5000' placeholder='Texte de l’annonce'>${esc(ed.body || '')}</textarea><select id='sp_kind'><option value='annonce'${ed.kind === 'actualite' ? '' : ' selected'}>Annonce importante</option><option value='actualite'${ed.kind === 'actualite' ? ' selected' : ''}>Actualité</option></select><label class='chk'><input type='checkbox' id='sp_pin'${ed.pinned ? ' checked' : ''}> Mettre à la une (en haut)</label><label class='chk'><input type='checkbox' id='sp_pub'${ed.id && !ed.published ? '' : ' checked'}> Visible sur le site</label><button class='p' onclick='BU.siteSave()'>${ed.id ? 'Enregistrer' : 'Publier'}</button>${ed.id ? `<button class='s' style='margin-top:8px' onclick='BU.siteEdit()'>Annuler</button>` : ''}</div>`;
+  h += `<div class='card'><h2>Publications (${list.length})</h2>${list.map(p => `<div class='row' style='align-items:flex-start'><div><b>${esc(p.title)}</b> <span class='tag ${p.published ? 't-validated' : 't-pending'}'>${p.published ? 'En ligne' : 'Masquée'}</span>${p.pinned ? ` <span class='tag t-pending'>À la une</span>` : ''}<br><small>${p.kind === 'actualite' ? 'Actualité' : 'Annonce'} · ${fmtD(p.created_at)}</small></div><div class='acts'><button class='s' data-i='${p.id}' onclick='BU.siteEdit(this.dataset.i)'>Modifier</button><button class='ko' data-i='${p.id}' onclick='BU.siteDel(this.dataset.i)'>Supprimer</button></div></div>`).join('') || `<p class='mu'>Aucune publication.</p>`}</div>`;
+  return h;
+}
+const SITE_BU = {
+  siteEdit(id) { siteEditId = id || null; render(); },
+  async siteSave() {
+    const g = i => document.getElementById(i);
+    const title = g('sp_title').value.trim();
+    if (!title) { alert('Le titre est obligatoire.'); return; }
+    await act(async () => {
+      await rpc('ceo_site_post_save', { p_id: siteEditId, p_title: title, p_body: g('sp_body').value, p_kind: g('sp_kind').value, p_pinned: g('sp_pin').checked, p_published: g('sp_pub').checked });
+      siteEditId = null; await render();
+    }, 'Publication enregistrée. Elle apparaît sur le site en moins d’une minute.');
+  },
+  async siteDel(id) {
+    if (!confirm('Supprimer cette publication ?')) return;
+    await act(async () => { await rpc('ceo_site_post_delete', { p_id: id }); await render(); }, 'Publication supprimée.');
+  },
+};
+window.BU = { ...SITE_BU, pickImg, sendImg, rec, menu, adm, client, clientMsg, setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
 boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.classList.add('off'); setTimeout(() => s.remove(), 500); } }, 600));
 })();
