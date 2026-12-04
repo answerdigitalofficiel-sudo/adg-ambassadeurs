@@ -208,6 +208,7 @@ async function boot() {
   const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
   if (error || !data) { try { const bm = await sb.from('bureau_members').select('id').eq('user_id', session.user.id).maybeSingle(); if (bm.data) { location.href = 'bureau/'; return; } } catch (e) { /* Bureau pas encore installé */ } return showAuth('Profil introuvable.'); }
   me = data; tab = 'home'; openReq = null;
+  try { const ot = localStorage.getItem('adg-open-tab'); if (ot) { localStorage.removeItem('adg-open-tab'); if (me.role === 'admin') tab = ot; } } catch (e) { /* ignoré */ }
   try { localStorage.removeItem('adg_auth_draft'); } catch (e) { /* ignore */ }
   avatarUrl = me.avatar_path ? await signed(me.avatar_path) : '';
   if (me.role === 'admin') { await loadAdmin(); renderAdmin(); subAdmin(); return; }
