@@ -44,6 +44,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;t
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:center;justify-content:center;padding:14px}
 .modal>div{background:var(--card);border-radius:16px;padding:18px;max-width:440px;width:100%;max-height:90vh;overflow:auto}.modal img{width:100%;border-radius:10px;margin:6px 0}
 #splash{position:fixed;inset:0;background:#0b1f3c;display:flex;align-items:center;justify-content:center;color:#a3e635;letter-spacing:8px;font-weight:800;z-index:99;transition:opacity .5s}#splash.off{opacity:0}
+/* Menu à trois barres */
+.burger{position:relative;font-size:22px;line-height:1;padding:5px 12px}.burger .bd{position:absolute;top:-4px;right:-4px;margin:0}
+.drop{position:fixed;top:58px;right:8px;z-index:50;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;padding:6px;min-width:250px;max-width:92vw;max-height:82vh;overflow:auto;box-shadow:0 12px 32px rgba(0,0,0,.3)}
+.drop button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--tx);padding:11px 12px;border-radius:9px;font-size:15px;cursor:pointer}.drop button.on{background:var(--bg);font-weight:700}
+.drop .dh{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mu);padding:10px 12px 2px}
 /* Messagerie */
 .split{display:grid;grid-template-columns:260px 1fr;gap:12px;align-items:start}@media(max-width:800px){.split{grid-template-columns:1fr}}
 .convs .cv{display:block;width:100%;text-align:left;border:0;background:none;color:var(--tx);padding:10px;border-radius:8px;font-size:14px;cursor:pointer}.convs .cv.on{background:var(--bg);font-weight:700}
