@@ -1,10 +1,13 @@
-/* ADG Bureau — onglet « Bureau » du manager : écrire au département Commercial et répondre aux messages du Bureau. */
+/* ADG Bureau — onglet « Bureau » des managers (et des ambassadeurs qui ont reçu un message) :
+   texte, images et vocaux (4 min max) avec le Bureau. Les preuves de paiement arrivent ici. */
 (function () {
   var st = { list: [], cur: null, thread: [] }, ROLE = { ceo: 'CEO', assistant: 'Assistant de direction', dept_head: 'Responsable', dept_member: 'Membre' };
   var $b = function () { return document.getElementById('bi'); };
   var T = function (d) { return new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+  var rec = null;
   function loadList() { return sb.rpc('bureau_inbox_contacts').then(function (r) { st.list = r.data || []; }); }
   function loadThread() { if (!st.cur) return Promise.resolve(); return sb.rpc('bureau_inbox_thread', { p_member: st.cur }).then(function (r) { st.thread = r.data || []; }); }
+  function sign() { var els = document.querySelectorAll('#bi [data-p]'); els.forEach(function (el) { sb.storage.from('bureau').createSignedUrl(el.getAttribute('data-p'), 900).then(function (r) { if (r.data) el.src = r.data.signedUrl; }); }); }
   function draw() {
     var b = $b(); if (!b) return;
     var cur = st.list.find(function (x) { return x.member_id === st.cur; });
@@ -14,19 +17,58 @@
     var thread = '';
     if (cur) {
       thread = '<h2 style="margin-top:14px">' + esc(cur.full_name) + '</h2><div style="max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:8px" id="biM">' + (st.thread.map(function (m) {
-        return '<div style="max-width:88%;padding:8px 10px;border-radius:12px;border:1px solid var(--bd);background:' + (m.from_bureau ? 'var(--bg)' : 'rgba(163,230,53,.18)') + ';align-self:' + (m.from_bureau ? 'flex-start' : 'flex-end') + '"><small class="mu">' + (m.from_bureau ? esc(cur.full_name) : 'Vous') + ' · ' + T(m.created_at) + '</small><br><span style="white-space:pre-line">' + esc(m.body) + '</span></div>';
-      }).join('') || '<p class="mu">Aucun message. Écrivez le premier.</p>') + '</div><textarea id="biT" rows="2" placeholder="Écrire un message…" style="margin-top:8px"></textarea><button class="p" onclick="ADG_BI.send()">Envoyer</button>';
+        var media = m.kind === 'image' && m.file_path ? '<br><img data-p="' + esc(m.file_path) + '" style="max-width:100%;border-radius:10px;margin-top:4px" alt="Image">' : (m.kind === 'audio' && m.file_path ? '<br><audio controls preload="none" data-p="' + esc(m.file_path) + '" style="max-width:100%"></audio> <small class="mu">' + (m.duration_sec || 0) + ' s</small>' : '');
+        return '<div style="max-width:88%;padding:8px 10px;border-radius:12px;border:1px solid var(--bd);background:' + (m.from_bureau ? 'var(--bg)' : 'rgba(163,230,53,.18)') + ';align-self:' + (m.from_bureau ? 'flex-start' : 'flex-end') + '"><small class="mu">' + (m.from_bureau ? esc(cur.full_name) : 'Vous') + ' · ' + T(m.created_at) + '</small><br><span style="white-space:pre-line">' + esc(m.body) + '</span>' + media + '</div>';
+      }).join('') || '<p class="mu">Aucun message. Écrivez le premier.</p>') + '</div><textarea id="biT" rows="2" placeholder="Écrire un message…" style="margin-top:8px"></textarea><div class="acts"><button class="p" style="width:auto" onclick="ADG_BI.send()">Envoyer</button><button class="s" onclick="document.getElementById(\'biF\').click()">📷 Image</button><button class="s" id="biR" onclick="ADG_BI.rec()">🎤 Vocal</button><input id="biF" type="file" accept="image/*" style="display:none" onchange="ADG_BI.img(this)"></div>';
     }
-    b.innerHTML = '<h2>📨 Messages du Bureau</h2><p class="mu" style="margin:0 0 6px"><small>Vous pouvez écrire au département Commercial et répondre à toute personne du Bureau qui vous a écrit.</small></p>' + list + thread;
+    b.innerHTML = '<h2>📨 Messages du Bureau</h2><p class="mu" style="margin:0 0 6px"><small>Vous pouvez écrire au département Commercial et répondre à toute personne du Bureau qui vous a écrit. Textes, images et vocaux (4 minutes maximum).</small></p>' + list + thread;
     var m = document.getElementById('biM'); if (m) m.scrollTop = m.scrollHeight;
+    sign();
   }
+  function refresh() { return loadList().then(loadThread).then(draw); }
+  function upload(file, tag) {
+    var ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
+    var path = me.id + '/' + tag + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    return sb.storage.from('bureau').upload(path, file, { contentType: file.type || 'application/octet-stream' }).then(function (r) { if (r.error) throw new Error('Envoi du fichier impossible (10 Mo maximum).'); return path; });
+  }
+  function fail(e) { alert((e && e.message) || 'Erreur'); }
   window.ADG_BI = {
-    html: function () { setTimeout(function () { loadList().then(loadThread).then(draw).catch(function () { var b = $b(); if (b) b.innerHTML = '<p class="mu">Messagerie du Bureau indisponible pour le moment.</p>'; }); }, 0); return '<div class="card" id="bi"><p class="mu">Chargement…</p></div>'; },
+    has: false,
+    html: function () { setTimeout(function () { refresh().catch(function () { var b = $b(); if (b) b.innerHTML = '<p class="mu">Messagerie du Bureau indisponible pour le moment.</p>'; }); }, 0); return '<div class="card" id="bi"><p class="mu">Chargement…</p></div>'; },
     open: function (id) { st.cur = id; loadThread().then(loadList).then(draw); },
     send: function () {
       var t = document.getElementById('biT'), v = t && t.value.trim(); if (!v) return;
-      sb.rpc('bureau_inbox_send', { p_member: st.cur, p_body: v }).then(function (r) { if (r.error) return alert(r.error.message); return loadThread().then(loadList).then(draw); });
+      sb.rpc('bureau_inbox_send', { p_member: st.cur, p_body: v }).then(function (r) { if (r.error) return alert(r.error.message); return refresh(); });
+    },
+    img: function (inp) {
+      var f = inp.files[0]; if (!f) return;
+      upload(f, 'img').then(function (p) { return sb.rpc('bureau_inbox_send_media', { p_member: st.cur, p_kind: 'image', p_path: p, p_dur: null }); }).then(function (r) { if (r.error) throw r.error; return refresh(); }).catch(fail);
+    },
+    rec: function () {
+      var btn = document.getElementById('biR');
+      if (rec) { rec.stop(); return; }
+      if (!navigator.mediaDevices || !window.MediaRecorder) return alert('L\u2019enregistrement audio n\u2019est pas disponible sur ce navigateur.');
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        var types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'], mime = types.find(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); }) || '';
+        var mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 }), chunks = [], t0 = Date.now(), target = st.cur;
+        var tm = setInterval(function () { var s = Math.round((Date.now() - t0) / 1000); if (btn) btn.textContent = '⏹ ' + s + ' s'; if (s >= 240) mr.stop(); }, 500);
+        mr.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+        mr.onstop = function () {
+          clearInterval(tm); stream.getTracks().forEach(function (t) { t.stop(); }); rec = null;
+          var dur = Math.min(240, Math.max(1, Math.round((Date.now() - t0) / 1000))), bt = (mr.mimeType || 'audio/webm').split(';')[0], ext = bt.indexOf('mp4') >= 0 ? 'm4a' : bt.indexOf('ogg') >= 0 ? 'ogg' : 'webm';
+          upload(new File([new Blob(chunks, { type: bt })], 'v.' + ext, { type: bt }), 'audio').then(function (p) { return sb.rpc('bureau_inbox_send_media', { p_member: target, p_kind: 'audio', p_path: p, p_dur: dur }); }).then(function (r) { if (r.error) throw r.error; return refresh(); }).catch(fail);
+        };
+        rec = mr; mr.start(); if (btn) btn.textContent = '⏹ 0 s';
+      }).catch(function () { alert('Micro refusé ou indisponible.'); });
     }
   };
-  setInterval(function () { if (!$b() || document.hidden || (typeof typing === 'function' && typing())) return; loadList().then(loadThread).then(draw).catch(function () {}); }, 25000);
+  setInterval(function () { if (!$b() || document.hidden || (typeof typing === 'function' && typing())) return; refresh().catch(function () {}); }, 25000);
+  /* Les ambassadeurs voient l'onglet Bureau seulement quand le Bureau leur a écrit (ex. preuve de paiement). */
+  setInterval(function () {
+    if (typeof me === 'undefined' || !me || me.role !== 'ambassador' || document.hidden) return;
+    loadList().then(function () {
+      var h = st.list.some(function (x) { return x.last_at; });
+      if (h !== window.ADG_BI.has) { window.ADG_BI.has = h; if (!$b() && !(typeof typing === 'function' && typing()) && typeof renderAmb === 'function') renderAmb(); }
+    }).catch(function () {});
+  }, 60000);
 })();
