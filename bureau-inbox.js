@@ -19,7 +19,7 @@
       thread = '<h2 style="margin-top:14px">' + esc(cur.full_name) + '</h2><div style="max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:8px" id="biM">' + (st.thread.map(function (m) {
         var media = m.kind === 'image' && m.file_path ? '<br><img data-p="' + esc(m.file_path) + '" style="max-width:100%;border-radius:10px;margin-top:4px" alt="Image">' : (m.kind === 'audio' && m.file_path ? '<br><audio controls preload="none" data-p="' + esc(m.file_path) + '" style="max-width:100%"></audio> <small class="mu">' + (m.duration_sec || 0) + ' s</small>' : '');
         return '<div style="max-width:88%;padding:8px 10px;border-radius:12px;border:1px solid var(--bd);background:' + (m.from_bureau ? 'var(--bg)' : 'rgba(163,230,53,.18)') + ';align-self:' + (m.from_bureau ? 'flex-start' : 'flex-end') + '"><small class="mu">' + (m.from_bureau ? esc(cur.full_name) : 'Vous') + ' · ' + T(m.created_at) + '</small><br><span style="white-space:pre-line">' + esc(m.body) + '</span>' + media + '</div>';
-      }).join('') || '<p class="mu">Aucun message. Écrivez le premier.</p>') + '</div><textarea id="biT" rows="2" placeholder="Écrire un message…" style="margin-top:8px"></textarea><div class="acts"><button class="p" style="width:auto" onclick="ADG_BI.send()">Envoyer</button><button class="s" onclick="document.getElementById(\'biF\').click()">📷 Image</button><button class="s" id="biR" onclick="ADG_BI.rec()">🎤 Vocal</button><input id="biF" type="file" accept="image/*" style="display:none" onchange="ADG_BI.img(this)"></div>';
+      }).join('') || '<p class="mu">Aucun message. Écrivez le premier.</p>') + '</div><textarea id="biT" rows="2" placeholder="Écrire un message…" style="margin-top:8px"></textarea><div class="acts"><button class="p" style="width:auto" onclick="ADG_BI.send()">Envoyer</button><button class="s" onclick="document.getElementById(\'biF\').click()">📷 Image</button><button class="s" id="biR" onclick="ADG_BI.rec()">🎤 Vocal</button><button class="s" onclick="ADG_BI.call()">📞 Appeler</button><input id="biF" type="file" accept="image/*" style="display:none" onchange="ADG_BI.img(this)"></div>';
     }
     b.innerHTML = '<h2>📨 Messages du Bureau</h2><p class="mu" style="margin:0 0 6px"><small>Vous pouvez écrire au département Commercial et répondre à toute personne du Bureau qui vous a écrit. Textes, images et vocaux (4 minutes maximum).</small></p>' + list + thread;
     var m = document.getElementById('biM'); if (m) m.scrollTop = m.scrollHeight;
@@ -34,6 +34,7 @@
   function fail(e) { alert((e && e.message) || 'Erreur'); }
   window.ADG_BI = {
     has: false,
+    call: function () { var c = st.list.find(function (x) { return x.member_id === st.cur; }); if (window.ADG_CALL && st.cur) ADG_CALL.call({ member: st.cur, label: c ? c.full_name : '' }); },
     html: function () { setTimeout(function () { refresh().catch(function () { var b = $b(); if (b) b.innerHTML = '<p class="mu">Messagerie du Bureau indisponible pour le moment.</p>'; }); }, 0); return '<div class="card" id="bi"><p class="mu">Chargement…</p></div>'; },
     open: function (id) { st.cur = id; loadThread().then(loadList).then(draw); },
     send: function () {
