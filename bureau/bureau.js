@@ -67,7 +67,7 @@ function loginScreen(err = '') {
   screen(`<div class="card"><h2 style="text-align:center">Connexion</h2><form onsubmit="BU.login(event)"><input id="lE" type="email" placeholder="Email" required><input id="lW" type="password" placeholder="Mot de passe" required><p class="err">${esc(err)}</p><button class="p">Se connecter</button></form><p class="mu" style="font-size:13px">Pas encore de compte ? Votre accès est créé par la direction ADG : utilisez le lien qu’elle vous a envoyé.</p></div>`);
 }
 async function login(e) { e.preventDefault(); const r = await sb.auth.signInWithPassword({ email: $('#lE').value.trim(), password: $('#lW').value }); if (r.error) return loginScreen(r.error.message); boot(); }
-async function logout() { clearInterval(pollT); if (chan) sb.removeChannel(chan); chan = null; await sb.auth.signOut(); me = null; loginScreen(); }
+async function logout() { const dd = document.getElementById('bdrop'); if (dd) dd.remove(); closeModal(); clearInterval(pollT); if (chan) sb.removeChannel(chan); chan = null; await sb.auth.signOut(); me = null; loginScreen(); }
 async function boot() {
   if (inviteToken()) { const { data: { session } } = await sb.auth.getSession(); if (!session || !me) return inviteFlow(); }
   const { data: { session } } = await sb.auth.getSession(); if (!session) return loginScreen();
