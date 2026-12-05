@@ -391,38 +391,109 @@ async function tDos() {
 }
 
 /* ================= SITE WEB (CEO) ================= */
-let siteEditId = null;
+let siteEditId = null, siteList = [], siteSeen = {};
+const SITE_ALERT = ['whatsapp', 'devis', 'welcome', 'form', 'call', 'mail'];
+const SITE_ICON = { page: '📄', section: '👁', click: '🖱', whatsapp: '💬', call: '📞', mail: '✉️', devis: '📝', form: '🧾', welcome: '👋' };
+const LK = 'display:inline-block;padding:9px 13px;border-radius:10px;font-weight:700;text-decoration:none;font-size:14px;';
+const waNum = p => { const raw = String(p || '').trim(); let d = raw.replace(/[^0-9]/g, ''); if (raw.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '243' + d.slice(1); else if (d.length === 9) d = '243' + d; return d; };
+const siteDur = (a, b) => { const s = Math.max(0, Math.round((new Date(b) - new Date(a)) / 1000)); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s'; };
+const siteDev = d => d === 'mobile' ? 'Mobile' : d === 'tablet' ? 'Tablette' : 'Ordinateur';
+const siteTime = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/* Alerte instantanée : visiteur qui arrive, ou qui agit (WhatsApp, devis, formulaire…) */
+function siteLive(p) {
+  if (!me || me.bureau_role !== 'ceo' || !p.new) return;
+  const r = p.new, ev = Array.isArray(r.events) ? r.events : [], prev = siteSeen[r.id];
+  let msg = '';
+  if (p.eventType === 'INSERT') msg = '🌐 Nouveau visiteur sur le site · ' + siteDev(r.device) + (r.referrer && r.referrer !== 'direct' ? ' · via ' + r.referrer : ' · accès direct');
+  else if (prev !== undefined) { const fresh = ev.slice(prev).filter(e => SITE_ALERT.includes(e.k)); if (fresh.length) msg = '🌐 Visiteur : ' + fresh[fresh.length - 1].v; }
+  siteSeen[r.id] = ev.length;
+  if (msg) { toast(msg); if (document.hidden && window.Notification && Notification.permission === 'granted') { try { new Notification('ANSWER DIGITAL', { body: msg }); } catch (e) { /* ignore */ } } }
+  const ti = document.getElementById('sp_title'), fi = document.getElementById('sp_file');
+  if (tab === 'site' && !typing() && !(ti && ti.value) && !(fi && fi.files && fi.files.length)) render();
+}
+
 async function tSite() {
   if (!me || me.bureau_role !== 'ceo') return `<div class='card'><p class='err'>Réservé au CEO.</p></div>`;
-  const [st, posts] = await Promise.all([rpc('ceo_site_stats'), rpc('ceo_site_posts_list')]);
-  const s = st || {}, list = posts || [];
+  const [st, posts, live, inbox] = await Promise.all([rpc('ceo_site_stats'), rpc('ceo_site_posts_list'), rpc('ceo_site_live_list'), rpc('ceo_site_inbox_list')]);
+  const s = st || {}, list = posts || [], lv = live || [], ib = inbox || [];
+  siteList = list;
+  lv.forEach(x => { if (siteSeen[x.id] === undefined) siteSeen[x.id] = (x.events || []).length; });
+  const online = lv.filter(x => Date.now() - new Date(x.last_seen_at) < 90000).length;
   const daily = Array.isArray(s.daily) ? s.daily : [];
   const mx = Math.max(1, ...daily.map(d => d.visits || 0));
   const bars = daily.map(d => `<div style='flex:1;text-align:center'><div style='height:60px;display:flex;align-items:flex-end'><div title='${esc(String(d.day).slice(0, 10))} : ${d.visits || 0}' style='width:100%;background:var(--ac);border-radius:4px 4px 0 0;height:${Math.max(4, Math.round((d.visits || 0) / mx * 100))}%'></div></div><small class='mu' style='font-size:9px'>${esc(String(d.day).slice(8, 10))}</small></div>`).join('');
-  const sm = msgs.filter(m => m.is_system && String(m.body).startsWith('🌐')).slice(0, 5);
   const ed = list.find(p => p.id === siteEditId) || {};
+
+  const liveRow = x => {
+    const on = Date.now() - new Date(x.last_seen_at) < 90000, ev = Array.isArray(x.events) ? x.events : [];
+    const al = ev.filter(e => SITE_ALERT.includes(e.k)).length;
+    return `<details class='box'><summary>${on ? '🟢 En ligne' : '⚪ Terminée'} · ${siteDev(x.device)} · <b>${siteDur(x.started_at, x.last_seen_at)}</b>${x.referrer ? ' · ' + esc(x.referrer) : ''}${al ? ' · ⚡' + al : ''}<br><small>${fmtT(x.started_at)} · arrivé sur ${esc(x.landing || '/')}</small></summary>${ev.map(e => `<div style='font-size:13px;padding:3px 0'><small>${siteTime(e.at)}</small> ${SITE_ICON[e.k] || '•'} ${esc(e.k === 'page' ? 'Page : ' + e.v : e.v)}</div>`).join('')}</details>`;
+  };
+
+  const inboxRow = i => {
+    const wa = waNum(i.phone);
+    const hi = 'Bonjour ' + (i.full_name || '') + ', merci pour votre demande envoyée via le site ANSWER DIGITAL' + (i.solution ? ' (' + i.solution + ')' : '') + '. ';
+    const waUrl = wa ? 'https://wa.me/' + wa + '?text=' + encodeURIComponent(hi) : '';
+    const mUrl = i.email ? 'mailto:' + encodeURIComponent(i.email).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Votre demande – ANSWER DIGITAL') + '&body=' + encodeURIComponent(hi) : '';
+    return `<div class='box' style='${i.handled ? 'opacity:.55' : ''}'><small>${fmtT(i.created_at)}${i.handled ? ' · ✓ traité' : ' · 🆕'}</small><br><b>${esc(i.full_name)}</b>${i.organization ? ' — ' + esc(i.organization) : ''}<br><small>${esc(i.solution || '')}${i.budget ? ' · ' + esc(i.budget) : ''}${i.deadline ? ' · ' + esc(i.deadline) : ''}</small><p style='white-space:pre-line;margin:6px 0'>${esc(i.description)}</p><div style='display:flex;flex-wrap:wrap;gap:8px;align-items:center'>${waUrl ? `<a href='${esc(waUrl)}' target='_blank' rel='noopener' style='${LK}background:#25D366;color:#04210f'>💬 ${esc(i.phone)}</a>` : ''}${mUrl ? `<a href='${esc(mUrl)}' style='${LK}background:#2b3a55;color:#fff'>✉️ ${esc(i.email)}</a>` : ''}<button class='s' data-i='${i.id}' data-d='${i.handled ? 0 : 1}' onclick='BU.siteDone(this.dataset.i, this.dataset.d)'>${i.handled ? 'Rouvrir' : '✓ Marquer traité'}</button></div></div>`;
+  };
+
+  const media = ed.media_url ? (ed.media_type === 'video' ? `<video src='${esc(ed.media_url)}' controls preload='metadata' style='width:100%;max-height:180px;border-radius:10px'></video>` : `<img src='${esc(ed.media_url)}' style='width:100%;max-height:180px;object-fit:cover;border-radius:10px'>`) + `<label class='chk'><input type='checkbox' id='sp_rm'> Retirer ce média</label>` : '';
+
   let h = `<p class='hello'>Site web</p>`;
-  h += `<div class='grid'><div class='kpi'><small>Aujourd’hui</small><b>${s.today || 0}</b></div><div class='kpi'><small>7 jours</small><b>${s.week || 0}</b></div><div class='kpi'><small>30 jours</small><b>${s.month || 0}</b></div><div class='kpi'><small>Total visites</small><b>${s.total || 0}</b></div><div class='kpi'><small>Visiteurs uniques</small><b>${s.unique_total || 0}</b></div></div>`;
+  h += `<div class='grid'><div class='kpi'><small>🟢 En ligne</small><b>${online}</b></div><div class='kpi'><small>Aujourd’hui</small><b>${s.today || 0}</b></div><div class='kpi'><small>7 jours</small><b>${s.week || 0}</b></div><div class='kpi'><small>30 jours</small><b>${s.month || 0}</b></div><div class='kpi'><small>Total visites</small><b>${s.total || 0}</b></div><div class='kpi'><small>Visiteurs uniques</small><b>${s.unique_total || 0}</b></div></div>`;
+  if (window.Notification && Notification.permission === 'default') h += `<button class='s' onclick='BU.siteNotif()'>🔔 Activer les alertes sur cet appareil</button>`;
+  h += `<div class='card'><h2>✉️ Messages reçus du site (${ib.filter(x => !x.handled).length} à traiter)</h2>${ib.map(inboxRow).join('') || `<p class='mu'>Aucun message pour le moment.</p>`}</div>`;
+  h += `<div class='card'><h2>👀 Visiteurs et ce qu’ils font</h2>${lv.slice(0, 15).map(liveRow).join('') || `<p class='mu'>Aucune visite enregistrée pour le moment.</p>`}<p class='mu' style='margin:8px 0 0'><small>Touchez une ligne pour voir les actions détaillées. La durée est le temps passé sur le site.</small></p></div>`;
   h += `<div class='card'><h2>🌐 Visites des 14 derniers jours</h2><div style='display:flex;gap:3px;align-items:flex-end'>${bars}</div><p class='mu' style='margin:8px 0 0'><small>Mis à jour : ${s.updated_at ? fmtT(s.updated_at) : '—'} (toutes les 5 minutes). Une visite = une session de 30 minutes.</small></p></div>`;
-  h += `<div class='card'><h2>✉️ Derniers messages reçus du site</h2>${sm.map(m => `<div class='box'><small>${fmtT(m.created_at)}</small><span style='white-space:pre-line'>${esc(m.body)}</span></div>`).join('') || `<p class='mu'>Aucun message pour le moment.</p>`}<button class='s' data-k='msg' onclick='BU.go(this.dataset.k)'>Ouvrir la messagerie</button></div>`;
-  h += `<div class='card'><h2>${ed.id ? '✏️ Modifier la publication' : '📣 Nouvelle publication sur le site'}</h2><input id='sp_title' placeholder='Titre' maxlength='160' value='${esc(ed.title || '')}'><textarea id='sp_body' rows='5' maxlength='5000' placeholder='Texte de l’annonce'>${esc(ed.body || '')}</textarea><select id='sp_kind'><option value='annonce'${ed.kind === 'actualite' ? '' : ' selected'}>Annonce importante</option><option value='actualite'${ed.kind === 'actualite' ? ' selected' : ''}>Actualité</option></select><label class='chk'><input type='checkbox' id='sp_pin'${ed.pinned ? ' checked' : ''}> Mettre à la une (en haut)</label><label class='chk'><input type='checkbox' id='sp_pub'${ed.id && !ed.published ? '' : ' checked'}> Visible sur le site</label><button class='p' onclick='BU.siteSave()'>${ed.id ? 'Enregistrer' : 'Publier'}</button>${ed.id ? `<button class='s' style='margin-top:8px' onclick='BU.siteEdit()'>Annuler</button>` : ''}</div>`;
-  h += `<div class='card'><h2>Publications (${list.length})</h2>${list.map(p => `<div class='row' style='align-items:flex-start'><div><b>${esc(p.title)}</b> <span class='tag ${p.published ? 't-validated' : 't-pending'}'>${p.published ? 'En ligne' : 'Masquée'}</span>${p.pinned ? ` <span class='tag t-pending'>À la une</span>` : ''}<br><small>${p.kind === 'actualite' ? 'Actualité' : 'Annonce'} · ${fmtD(p.created_at)}</small></div><div class='acts'><button class='s' data-i='${p.id}' onclick='BU.siteEdit(this.dataset.i)'>Modifier</button><button class='ko' data-i='${p.id}' onclick='BU.siteDel(this.dataset.i)'>Supprimer</button></div></div>`).join('') || `<p class='mu'>Aucune publication.</p>`}</div>`;
+  h += `<div class='card'><h2>${ed.id ? '✏️ Modifier la publication' : '📣 Nouvelle publication sur le site'}</h2><input id='sp_title' placeholder='Titre' maxlength='160' value='${esc(ed.title || '')}'><textarea id='sp_body' rows='5' maxlength='5000' placeholder='Texte de l’annonce'>${esc(ed.body || '')}</textarea><select id='sp_kind'><option value='annonce'${ed.kind === 'actualite' ? '' : ' selected'}>Annonce importante</option><option value='actualite'${ed.kind === 'actualite' ? ' selected' : ''}>Actualité</option></select>${media}<label class='mu'><small>📎 Image ou vidéo (facultatif · 45 Mo max · MP4 conseillé)</small></label><input type='file' id='sp_file' accept='image/*,video/*'><label class='chk'><input type='checkbox' id='sp_pin'${ed.pinned ? ' checked' : ''}> Mettre à la une (en haut)</label><label class='chk'><input type='checkbox' id='sp_pub'${ed.id && !ed.published ? '' : ' checked'}> Visible sur le site</label><button class='p' id='sp_btn' onclick='BU.siteSave()'>${ed.id ? 'Enregistrer' : 'Publier'}</button>${ed.id ? `<button class='s' style='margin-top:8px' onclick='BU.siteEdit()'>Annuler</button>` : ''}</div>`;
+  h += `<div class='card'><h2>Publications (${list.length})</h2>${list.map(p => `<div class='row' style='align-items:flex-start'><div><b>${esc(p.title)}</b> <span class='tag ${p.published ? 't-validated' : 't-pending'}'>${p.published ? 'En ligne' : 'Masquée'}</span>${p.pinned ? ` <span class='tag t-pending'>À la une</span>` : ''}<br><small>${p.kind === 'actualite' ? 'Actualité' : 'Annonce'}${p.media_type === 'video' ? ' · 🎬 vidéo' : p.media_type === 'image' ? ' · 🖼 image' : ''} · ${fmtD(p.created_at)}</small></div><div class='acts'><button class='s' data-i='${p.id}' onclick='BU.siteEdit(this.dataset.i)'>Modifier</button><button class='ko' data-i='${p.id}' onclick='BU.siteDel(this.dataset.i)'>Supprimer</button></div></div>`).join('') || `<p class='mu'>Aucune publication.</p>`}</div>`;
   return h;
 }
 const SITE_BU = {
   siteEdit(id) { siteEditId = id || null; render(); },
+  async siteNotif() {
+    if (!window.Notification) { alert('Les alertes ne sont pas disponibles sur cet appareil.'); return; }
+    const r = await Notification.requestPermission();
+    toast(r === 'granted' ? 'Alertes activées (application ouverte ou en arrière-plan).' : 'Alertes refusées.');
+    render();
+  },
+  async siteDone(id, d) { await act(async () => { await rpc('ceo_site_inbox_done', { p_id: id, p_done: String(d) === '1' }); await render(); }); },
   async siteSave() {
     const g = i => document.getElementById(i);
     const title = g('sp_title').value.trim();
     if (!title) { alert('Le titre est obligatoire.'); return; }
+    const file = g('sp_file').files[0], old = siteList.find(p => p.id === siteEditId) || {}, rm = g('sp_rm') && g('sp_rm').checked;
+    const btn = g('sp_btn'), label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = file ? 'Envoi du fichier…' : 'Enregistrement…'; }
     await act(async () => {
-      await rpc('ceo_site_post_save', { p_id: siteEditId, p_title: title, p_body: g('sp_body').value, p_kind: g('sp_kind').value, p_pinned: g('sp_pin').checked, p_published: g('sp_pub').checked });
+      let url = null, type = null, path = null, keep = true;
+      if (file) {
+        const isV = file.type.startsWith('video/'), isI = file.type.startsWith('image/');
+        if (!isV && !isI) throw new Error('Choisissez une image ou une vidéo.');
+        if (file.size > 45 * 1024 * 1024) throw new Error('Fichier trop lourd (45 Mo maximum).');
+        const ext = (file.name.split('.').pop() || (isV ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
+        path = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+        const up = await sb.storage.from('site-media').upload(path, file, { contentType: file.type, cacheControl: '31536000' });
+        if (up.error) throw up.error;
+        url = sb.storage.from('site-media').getPublicUrl(path).data.publicUrl;
+        type = isV ? 'video' : 'image'; keep = false;
+      } else if (rm) keep = false;
+      await rpc('ceo_site_post_save', { p_id: siteEditId, p_title: title, p_body: g('sp_body').value, p_kind: g('sp_kind').value, p_pinned: g('sp_pin').checked, p_published: g('sp_pub').checked, p_media_url: url, p_media_type: type, p_media_path: path, p_keep_media: keep });
+      if (!keep && old.media_path) Promise.resolve(sb.storage.from('site-media').remove([old.media_path])).catch(() => {});
       siteEditId = null; await render();
     }, 'Publication enregistrée. Elle apparaît sur le site en moins d’une minute.');
+    const b2 = g('sp_btn'); if (b2 && b2.disabled) { b2.disabled = false; b2.textContent = label; }
   },
   async siteDel(id) {
     if (!confirm('Supprimer cette publication ?')) return;
-    await act(async () => { await rpc('ceo_site_post_delete', { p_id: id }); await render(); }, 'Publication supprimée.');
+    const old = siteList.find(p => p.id === id) || {};
+    await act(async () => {
+      await rpc('ceo_site_post_delete', { p_id: id });
+      if (old.media_path) Promise.resolve(sb.storage.from('site-media').remove([old.media_path])).catch(() => {});
+      await render();
+    }, 'Publication supprimée.');
   },
 };
 window.BU = { ...SITE_BU, callCur, pickImg, sendImg, rec, menu, adm, client, clientMsg, setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
