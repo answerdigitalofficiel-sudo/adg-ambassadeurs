@@ -62,7 +62,7 @@ async function accept(e) {
 }
 
 /* ================= CONNEXION / DÉMARRAGE ================= */
-function screen(html) { $('#app').innerHTML = `<div class="auth"><div class="authbrand">${LOGO(80)}<div class="w1">ADG BUREAU</div><div class="w3">Answer Digital · Technology. Innovation. Solutions.</div></div>${html}</div>`; }
+function screen(html) { const dd = document.getElementById('bdrop'); if (dd) dd.remove(); closeModal(); $('#app').innerHTML = `<div class="auth"><div class="authbrand">${LOGO(80)}<div class="w1">ADG BUREAU</div><div class="w3">Answer Digital · Technology. Innovation. Solutions.</div></div>${html}</div>`; }
 function loginScreen(err = '') {
   screen(`<div class="card"><h2 style="text-align:center">Connexion</h2><form onsubmit="BU.login(event)"><input id="lE" type="email" placeholder="Email" required><input id="lW" type="password" placeholder="Mot de passe" required><p class="err">${esc(err)}</p><button class="p">Se connecter</button></form><p class="mu" style="font-size:13px">Pas encore de compte ? Votre accès est créé par la direction ADG : utilisez le lien qu’elle vous a envoyé.</p></div>`);
 }
