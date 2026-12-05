@@ -92,7 +92,7 @@ async function loadMsgs() {
   msgs = (m.data || []).reverse(); reads = {}; (r.data || []).forEach(x => { reads[x.conv_key] = x.last_read_at; });
 }
 function subscribe() {
-  chan = sb.channel('bu-' + me.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bureau_messages' }, async () => { await reload(); if (tab === 'msg' || tab === 'dos') render(); else renderNav(); }).subscribe();
+  chan = sb.channel('bu-' + me.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bureau_messages' }, async () => { await reload(); if (tab === 'msg' || tab === 'dos') render(); else renderNav(); }).on('postgres_changes', { event: '*', schema: 'public', table: 'site_live' }, siteLive).subscribe();
   pollT = setInterval(async () => { await reload(); if ((tab === 'msg' || tab === 'dos') && !typing()) render(); else renderNav(); }, 20000);
 }
 const typing = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
