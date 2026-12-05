@@ -324,7 +324,7 @@ async function rec() {
 }
 const fmtS = s => s >= 60 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : s + ' s';
 async function tSuivi() {
-  const rows = await rpc('bureau_activity_report', { p_days: 70 }), kind = flt.sk || 'commercial', L = rows.filter(r => r.actor_kind === kind);
+  const rows = await rpc('bureau_activity_report', { p_days: 70 }), kind = isDir() ? (flt.sk || 'commercial') : 'manager', L = rows.filter(r => r.actor_kind === kind);
   const iso = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), win = (a, b) => L.filter(r => r.day >= iso(b) && r.day <= iso(a));
   const sum = l => { const o = { texts: 0, images: 0, audios: 0, audio_seconds: 0, calls: 0, call_seconds: 0, received: 0 }; l.forEach(r => { for (const k in o) o[k] += +r[k] || 0; }); o.msgs = o.texts + o.images + o.audios; o.days = new Set(l.map(r => r.day)).size; return o; };
   const P = [win(0, 0), win(1, 1), win(0, 6), win(7, 13), win(0, 29), win(30, 59)].map(sum);
