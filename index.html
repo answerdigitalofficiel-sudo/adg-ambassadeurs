@@ -539,7 +539,7 @@ function renderAdmin() {
   if (tab === 'grp' && window.ADG_GR) body = ADG_GR.adminHtml();
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.adminHtml();
   $('#app').innerHTML = shell('Admin — Ambassadeurs', body,
-    `<nav>${[['home', '📊 Stats'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Univ.'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['coach', '🧠 Coach'], ['journal', '📜 Journal'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '📊 Stats'], ['coach', '🧠 Coach'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Univ.'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['journal', '📜 Journal'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
   if (tab === 'journal' && window.ADG_JR) ADG_JR.mount();
   if (tab === 'rec' && window.ADG_RT) ADG_RT.adminMount();
   if (tab === 'cand' && window.ADG_RC) ADG_RC.adminMount();
@@ -999,6 +999,6 @@ boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.class
 <script src="journal.js?v=1"></script>
 <script src="appel.js?v=1"></script>
 <script src="periodes.js?v=1"></script>
-<script src="coach.js?v=1"></script>
+<script src="coach.js?v=2"></script>
 </body>
 </html>
