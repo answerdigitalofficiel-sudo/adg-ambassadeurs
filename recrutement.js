@@ -137,6 +137,71 @@
   const ivInfo = a => a.interview_at ? `📅 Entretien : ${E(dateLong(new Date(a.interview_at)))} à ${E(hourLong(new Date(a.interview_at)))} · ${E(a.interview_place || '')} · ${(st.acc || {})[a.id] ? '✅ RDV confirmé (compte créé)' : '⏳ en attente de confirmation (compte non créé)'}` : '';
   const waLink = (ph, txt) => 'https://wa.me/' + String(ph || '').replace(/[^0-9]/g, '') + (txt ? '?text=' + encodeURIComponent(txt) : '');
 
+  /* ---- Éléments attendus : génération à partir du critère et de la question ---- */
+  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const RUBRIC = [
+    [/leader|encadr|dirig|manag|equipe|deleg/, "montrer comment il motive, organise et suit son équipe (objectifs clairs, délégation, suivi des résultats)"],
+    [/communic|persuas|vente|vendre|convain|negoci|argument|objection/, "argumenter avec des bénéfices concrets pour le client, répondre aux objections et rester respectueux"],
+    [/integr|honnet|ethique|confiance|transparen|fraude|tricher/, "choisir l'honnêteté et la transparence même si cela coûte, et assumer ses responsabilités"],
+    [/organis|temps|priorit|planif|discipline|ponctu|delai/, "planifier, fixer des priorités et tenir les délais avec une méthode concrète"],
+    [/initiative|proactiv|autonom|motivation|ambition/, "prendre l'initiative sans attendre d'être sollicité, avec un exemple vécu"],
+    [/resilien|echec|stress|pression|difficult|refus|persever/, "ne pas abandonner après un refus ou un échec, en tirer une leçon et réessayer autrement"],
+    [/conflit|collabor|coopera|desaccord|tension/, "écouter les deux parties, rester calme et chercher une solution gagnant-gagnant"],
+    [/client|service|ecoute|empath|reclamation/, "écouter le besoin du client, rester courtois et proposer une solution adaptée"],
+    [/adapt|apprend|curios|numerique|digital|application|outil/, "montrer sa capacité à apprendre vite et à utiliser les outils numériques"],
+    [/reseau|relation|campus|universit|etudiant|prospect/, "s'appuyer sur son réseau et sa connaissance du campus pour toucher les étudiants"],
+    [/creativ|idee|innov/, "proposer des idées originales, réalistes et applicables"],
+    [/objectif|resultat|performance|chiffre|quota|cible/, "se fixer des objectifs mesurables (chiffres, délais) et suivre ses résultats"]
+  ];
+  function genExpected(criterion, prompt) {
+    const txt = norm(criterion) + ' ' + norm(prompt);
+    const hits = RUBRIC.filter(r => r[0].test(txt)).slice(0, 3).map(r => r[1]);
+    if (!hits.length) hits.push("répondre précisément à la question posée, avec une position claire et justifiée");
+    const crit = String(criterion || '').trim();
+    return (crit ? 'Critère évalué : ' + crit + '. ' : '') + 'Une bonne réponse doit : ' + hits.join(' ; ') + '. Elle est concrète (situation réelle, actions précises, résultat), adaptée au contexte local et écrite avec ses propres mots. À pénaliser : réponse vague, hors sujet, copiée ou trop courte.';
+  }
+  function fillExp() {
+    const c = ($q('#qc') || {}).value || '', p = ($q('#qp') || {}).value || '';
+    if (!c.trim() && !p.trim()) return alert("Écrivez d'abord le critère et la question.");
+    const el = $q('#qe'); if (el) el.value = genExpected(c, p);
+  }
+  async function fillMissing() {
+    const t = curTest();
+    const todo = st.qs.filter(x => x.test_id === t.id && x.active !== false && x.kind === 'text' && !String(x.expected || '').trim());
+    if (!todo.length) return T('Rien à compléter');
+    let n = 0;
+    for (const x of todo) {
+      const r = await sb.from('rt_questions').update({ expected: genExpected(x.criterion, x.prompt) }).eq('id', x.id);
+      if (r.error) { alert(r.error.message); break; }
+      n++;
+    }
+    T(n + ' éléments attendus générés'); await reload();
+  }
+
+  /* ---- Candidats admis : liste + téléchargement ---- */
+  const MINK = 'adg_rt_admis_min';
+  const adMin = () => { try { const v = parseFloat(localStorage.getItem(MINK)); return isNaN(v) ? 60 : v; } catch (e) { return 60; } };
+  const admisList = () => { const m = adMin(); return st.atts.filter(a => a.status === 'finished' && a.score != null && a.score >= m).sort((a, b) => b.score - a.score); };
+  const posOf = a => { const t = st.tests.find(x => x.id === a.test_id); return (a.position || '') + (t ? ' (' + kindLabel(t.kind) + ')' : ''); };
+  function setMin(v) { const n = parseFloat(String(v).replace(',', '.')); if (isNaN(n) || n < 0 || n > 100) return alert('Entrez une note entre 0 et 100.'); try { localStorage.setItem(MINK, String(n)); } catch (e) { /* ignore */ } paint(); }
+  function download(name, mime, data) {
+    const b = new Blob([data], { type: mime }), u = URL.createObjectURL(b), a = document.createElement('a');
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  }
+  function admisCsv() {
+    const l = admisList(); if (!l.length) return alert("Aucun candidat admis avec cette note minimale.");
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = [['Rang', 'Nom', 'Téléphone', 'E-mail', 'Poste', 'Note (%)'].map(q).join(';')].concat(l.map((a, i) => [i + 1, a.full_name, a.phone, a.email || '', posOf(a), Math.round(a.score)].map(q).join(';')));
+    download('candidats-admis.csv', 'text/csv;charset=utf-8', '﻿' + rows.join('\r\n'));
+    T('Liste téléchargée');
+  }
+  function admisPrint() {
+    const l = admisList(); if (!l.length) return alert("Aucun candidat admis avec cette note minimale.");
+    const w = window.open('', '_blank'); if (!w) return alert('Autorisez les fenêtres pop-up pour imprimer.');
+    w.document.write('<!doctype html><meta charset="utf-8"><title>Candidats admis</title><style>body{font-family:Arial,sans-serif;padding:24px}h1{font-size:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px 8px;font-size:13px;text-align:left}th{background:#eee}</style><h1>Answer Digital · Candidats admis (note ≥ ' + adMin() + ' %)</h1><table><tr><th>#</th><th>Nom</th><th>Téléphone</th><th>E-mail</th><th>Poste</th><th>Note</th></tr>' + l.map((a, i) => '<tr><td>' + (i + 1) + '</td><td>' + E(a.full_name) + '</td><td>' + E(a.phone) + '</td><td>' + E(a.email || '') + '</td><td>' + E(posOf(a)) + '</td><td>' + Math.round(a.score) + ' %</td></tr>').join('') + '</table>');
+    w.document.close(); setTimeout(() => { try { w.print(); } catch (e) { /* ignore */ } }, 400);
+  }
+
   function render() {
     if (st.err === 'SQL') return `<div class='card'><h2>🧪 Tests de recrutement</h2><p>La base n'est pas prête : les fichiers SQL de recrutement n'ont pas été appliqués.</p></div>`;
     if (st.err) return `<div class='card'><p class='err'>${E(st.err)}</p></div>`;
@@ -160,9 +225,13 @@
       const u = univName(a.university_id);
       return `<div class='row' style='align-items:flex-start;cursor:pointer' data-id='${a.id}' onclick='ADG_RT.open(this.dataset.id)'><div><b>${E(a.full_name)}</b><br><small><a href='${waLink(a.phone)}' target='_blank' rel='noopener' onclick='event.stopPropagation()'>💬 ${E(a.phone)}</a>${a.email ? ' · ' + E(a.email) : ''}</small><br><small>🎯 ${E(a.position || '—')} · ${u ? E(u) + ' · ' : ''}${a.status === 'finished' ? 'terminé' : 'en cours'} · ${a.leaves} sortie(s) de page${need ? ' · ✍️ à noter' : ''}</small>${a.interview_at ? `<br><small>${ivInfo(a)}</small>` : ''}</div><div style='text-align:right'><b style='font-size:20px'>${a.score == null ? '—' : Math.round(a.score) + '%'}</b><br>${dec}</div></div>`;
     }).join('') || `<p class='mu'>Aucun candidat pour le moment.</p>`;
-    h += `</div><div class='card'><h2>Questions</h2>`;
-    h += qs.map((x, i) => `<div class='row' style='align-items:flex-start'><div style='flex:1'><small class='mu'>${i + 1}. ${x.core ? '⭐ ' : ''}${E(x.criterion)} · ${x.kind === 'choice' ? 'choix' : 'texte'} · ${x.points} pts</small><br>${E(x.prompt)}${x.kind === 'choice' ? `<br><small class='mu'>✔ ${E((x.options || [])[x.correct] || '')}</small>` : ''}</div><div style='min-width:84px;text-align:right'><input type='number' min='10' max='900' value='${x.seconds}' style='width:70px' data-id='${x.id}' onchange='ADG_RT.secs(this.dataset.id,this.value)'> s<br><button class='ko' data-id='${x.id}' onclick='ADG_RT.delQ(this.dataset.id)'>🗑</button></div></div>`).join('');
-    h += `<details style='margin-top:10px'><summary><b>➕ Ajouter une question</b></summary><form onsubmit='ADG_RT.addQ(event)'><input id='qc' placeholder='Critère visé (ex. Leadership)' required><textarea id='qp' placeholder='Question' required></textarea><select id='qk'><option value='choice'>Choix multiple</option><option value='text'>Réponse écrite (notée à la main)</option></select><textarea id='qo' placeholder='Choix : un par ligne (pour le choix multiple)'></textarea><input id='qr' type='number' min='1' placeholder='N° de la bonne réponse (1, 2, 3…)'><input id='qs' type='number' min='10' max='900' value='45' placeholder='Durée en secondes'><input id='qt' type='number' min='1' value='10' placeholder='Points'><label style='display:block;margin:8px 0'><input type='checkbox' id='qb' style='width:auto'> Ajouter aussi à la banque de génération</label><button class='p'>Ajouter</button></form></details></div>`;
+    const adm = admisList(), pend = st.atts.filter(a => a.status === 'finished' && a.score == null).length;
+    h += `</div><div class='card'><h2>🏆 Candidats admis (${adm.length})</h2><p class='mu'><small>Candidats des deux tests ayant terminé avec au moins la note ci-dessous.${pend ? ' ' + pend + ' candidat(s) pas encore noté(s) ne sont pas comptés.' : ''}</small></p><span class='lb'>Note minimale (%)</span><input id='rtmin' type='number' min='0' max='100' value='${adMin()}' onchange='ADG_RT.setMin(this.value)'><div class='acts' style='flex-wrap:wrap'><button class='p' onclick='ADG_RT.admisCsv()'>⬇ Télécharger la liste (Excel)</button><button class='s' onclick='ADG_RT.admisPrint()'>🖨 Version imprimable / PDF</button></div>`;
+    h += adm.slice(0, 100).map((a, i) => `<div class='row' style='align-items:center'><div><b>${i + 1}. ${E(a.full_name)}</b><br><small class='mu'>${E(a.phone)}${a.email ? ' · ' + E(a.email) : ''} · 🎯 ${E(posOf(a))}</small></div><b style='font-size:18px'>${Math.round(a.score)}%</b></div>`).join('') || `<p class='mu'>Aucun candidat admis pour le moment.</p>`;
+    const miss = qs.filter(x => x.kind === 'text' && !String(x.expected || '').trim()).length;
+    h += `</div><div class='card'><h2>Questions</h2>${miss ? `<button class='s' onclick='ADG_RT.fillMissing()'>✨ Générer les éléments attendus manquants (${miss})</button>` : ''}`;
+    h += qs.map((x, i) => `<div class='row' style='align-items:flex-start'><div style='flex:1'><small class='mu'>${i + 1}. ${x.core ? '⭐ ' : ''}${E(x.criterion)} · ${x.kind === 'choice' ? 'choix' : 'texte'} · ${x.points} pts</small><br>${E(x.prompt)}${x.kind === 'choice' ? `<br><small class='mu'>✔ ${E((x.options || [])[x.correct] || '')}</small>` : `<br><small class='mu'>${x.expected ? '📌 ' + E(x.expected) : '⚠ Éléments attendus manquants'}</small>`}</div><div style='min-width:84px;text-align:right'><input type='number' min='10' max='900' value='${x.seconds}' style='width:70px' data-id='${x.id}' onchange='ADG_RT.secs(this.dataset.id,this.value)'> s<br><button class='ko' data-id='${x.id}' onclick='ADG_RT.delQ(this.dataset.id)'>🗑</button></div></div>`).join('');
+    h += `<details style='margin-top:10px'><summary><b>➕ Ajouter une question</b></summary><form onsubmit='ADG_RT.addQ(event)'><input id='qc' placeholder='Critère visé (ex. Leadership)' required><textarea id='qp' placeholder='Question' required></textarea><select id='qk'><option value='choice'>Choix multiple</option><option value='text'>Réponse écrite (notée à la main)</option></select><textarea id='qo' placeholder='Choix : un par ligne (pour le choix multiple)'></textarea><input id='qr' type='number' min='1' placeholder='N° de la bonne réponse (1, 2, 3…)'><textarea id='qe' placeholder='Éléments attendus (réponse écrite) : laissez vide pour les générer automatiquement'></textarea><button type='button' class='s' onclick='ADG_RT.fillExp()'>✨ Générer les éléments attendus</button><input id='qs' type='number' min='10' max='900' value='45' placeholder='Durée en secondes'><input id='qt' type='number' min='1' value='10' placeholder='Points'><label style='display:block;margin:8px 0'><input type='checkbox' id='qb' style='width:auto'> Ajouter aussi à la banque de génération</label><button class='p'>Ajouter</button></form></details></div>`;
     return h;
   }
 
@@ -324,9 +393,11 @@
     const corr = parseInt($q('#qr').value, 10);
     if (kind === 'choice' && (opts.length < 2 || !(corr >= 1 && corr <= opts.length))) return alert('Choix multiple : au moins 2 choix et un numéro de bonne réponse valide.');
     const pos = st.qs.filter(x => x.test_id === t.id).reduce((m, x) => Math.max(m, x.position), 0) + 1;
-    const r = await sb.from('rt_questions').insert({ test_id: t.id, position: pos, criterion: $q('#qc').value.trim(), prompt: $q('#qp').value.trim(), kind, options: kind === 'choice' ? opts : [], correct: kind === 'choice' ? corr - 1 : null, seconds: parseInt($q('#qs').value, 10) || 45, points: parseInt($q('#qt').value, 10) || 10 });
+    const crit = $q('#qc').value.trim(), prm = $q('#qp').value.trim();
+    const expected = kind === 'text' ? ((($q('#qe') || {}).value || '').trim() || genExpected(crit, prm)) : null;
+    const r = await sb.from('rt_questions').insert({ test_id: t.id, position: pos, criterion: crit, prompt: prm, kind, options: kind === 'choice' ? opts : [], correct: kind === 'choice' ? corr - 1 : null, expected, seconds: parseInt($q('#qs').value, 10) || 45, points: parseInt($q('#qt').value, 10) || 10 });
     if (r.error) return alert(r.error.message);
-    if ($q('#qb') && $q('#qb').checked) { await sb.from('rt_bank').insert({ kind: t.kind, criterion: $q('#qc').value.trim(), prompt: $q('#qp').value.trim(), qkind: kind, options: kind === 'choice' ? opts : [], correct: kind === 'choice' ? corr - 1 : null, seconds: parseInt($q('#qs').value, 10) || 45, points: parseInt($q('#qt').value, 10) || 10 }); }
+    if ($q('#qb') && $q('#qb').checked) { await sb.from('rt_bank').insert({ kind: t.kind, criterion: crit, prompt: prm, qkind: kind, options: kind === 'choice' ? opts : [], correct: kind === 'choice' ? corr - 1 : null, seconds: parseInt($q('#qs').value, 10) || 45, points: parseInt($q('#qt').value, 10) || 10 }); }
     T('Question ajoutée'); await reload();
   }
 
@@ -351,6 +422,7 @@
     run, start, pick, submit, saveDraft, saveAns,
     adminHtml: () => '<div id="rtbox">' + (st.loaded ? render() : '<p class="mu">Chargement…</p>') + '</div>',
     adminMount: () => { load().then(paint); },
-    open, generate, clearUsed, savePositions, gradeBtn, decideBtn, reset, pickTest, toggle, newLink, copyLink, delInv, secs, delQ, addQ
+    open, generate, clearUsed, savePositions, gradeBtn, decideBtn, reset, pickTest, toggle, newLink, copyLink, delInv, secs, delQ, addQ,
+    fillExp, fillMissing, setMin, admisCsv, admisPrint
   };
 })();
