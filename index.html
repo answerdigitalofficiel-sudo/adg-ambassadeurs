@@ -360,8 +360,9 @@ function renderAmb() {
     <div class="card"><h2>Historique des points</h2>${D.led.length ? D.led.map(l => `<div class="row"><div><b>${esc(l.sales?.client_name || '')}</b><br><small>${esc(l.sales?.apps?.name || '')} · ${fmtD(l.created_at)}${l.payment_id ? ' · ✅ payé' : ''}</small></div><b class="up">${showUsd ? usd(l.usd) : '+' + l.points}</b></div>`).join('') : '<p class="mu">Aucun point pour l\'instant.</p>'}</div>
     <div class="card"><h2>Clients validés par mois</h2><canvas id="c2" height="170"></canvas></div>`;
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.userHtml();
+  if (tab === 'pay' && window.ADG_PAY) body = ADG_PAY.userHtml();
   $('#app').innerHTML = shell('Bonjour ' + esc(firstName(me.full_name)), body,
-    `<nav>${[['home', '🏠 Accueil'], ['reqs', '📝 Demandes' + (openReqs.length ? `<span class="bd">${openReqs.length}</span>` : '')], ['clients', '👥 Clients'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pts', '⭐ Points']].concat(window.ADG_BI && ADG_BI.has ? [['bur', '📨 Bureau']] : []).map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}" onclick="tab='${k}';openReq=null;renderAmb()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '🏠 Accueil'], ['reqs', '📝 Demandes' + (openReqs.length ? `<span class="bd">${openReqs.length}</span>` : '')], ['clients', '👥 Clients'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['pts', '⭐ Points']].concat(window.ADG_BI && ADG_BI.has ? [['bur', '📨 Bureau']] : []).map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}" onclick="tab='${k}';openReq=null;renderAmb()">${l}</button>`).join('')}</nav>`);
   if (tab === 'goals') { drawMyGoals(); if (me.is_chief && D.team) drawTeamGoals(D.team); }
   if (tab === 'home') drawChart('c1', { type: 'line', data: { labels: ms.map(label), datasets: [{ label: 'Points', data: ms.map(sm), borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,.25)', fill: true, tension: .3 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
   if (tab === 'pts') drawChart('c2', { type: 'bar', data: { labels: ms.map(label), datasets: [{ label: 'Clients', data: ms.map(nm), backgroundColor: '#2dd4bf' }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
@@ -538,8 +539,9 @@ function renderAdmin() {
   if (tab === 'cand' && window.ADG_RC) body = ADG_RC.adminHtml();
   if (tab === 'grp' && window.ADG_GR) body = ADG_GR.adminHtml();
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.adminHtml();
+  if (tab === 'pay' && window.ADG_PAY) body = ADG_PAY.adminHtml();
   $('#app').innerHTML = shell('Admin — Ambassadeurs', body,
-    `<nav>${[['home', '📊 Stats'], ['coach', '🧠 Coach'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Univ.'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['journal', '📜 Journal'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '📊 Stats'], ['coach', '🧠 Coach'], ['pay', '💰 Rémunération'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Univ.'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['journal', '📜 Journal'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
   if (tab === 'journal' && window.ADG_JR) ADG_JR.mount();
   if (tab === 'rec' && window.ADG_RT) ADG_RT.adminMount();
   if (tab === 'cand' && window.ADG_RC) ADG_RC.adminMount();
@@ -779,8 +781,9 @@ function renderMgr() {
       <div class="card"><h2>Détail</h2>${D.mled.map(l => `<div class="row"><div><b>${esc(l.profiles?.full_name || 'Ambassadeur')}</b><br><small>${esc(l.sales?.client_name || '')} · ${esc(l.sales?.apps?.name || '')} · ${fmtD(l.created_at)}</small></div><b class="up">${showUsd ? usd(l.usd) : '+' + l.points}</b></div>`).join('') || '<p class="mu">—</p>'}</div>`;
   }
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.userHtml();
+  if (tab === 'pay' && window.ADG_PAY) body = ADG_PAY.userHtml();
   $('#app').innerHTML = shell('Manager — ' + esc(D.univ?.name || 'Université'), body,
-    `<nav>${[['home', '🏠 Accueil'], ['team', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['sales', '🧾 Ventes'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pts', '⭐ Points'], ['bur', '📨 Bureau']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderMgr()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '🏠 Accueil'], ['team', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['sales', '🧾 Ventes'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['pts', '⭐ Points'], ['bur', '📨 Bureau']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderMgr()">${l}</button>`).join('')}</nav>`);
   if (tab === 'goals') drawTeamGoals(D.team);
   if (tab === 'home') drawChart('c1', { type: 'line', data: { labels: ms.map(label), datasets: [{ label: 'Points', data: ms.map(msum), borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,.25)', fill: true, tension: .3 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
 }
@@ -1000,5 +1003,6 @@ boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.class
 <script src="appel.js?v=1"></script>
 <script src="periodes.js?v=1"></script>
 <script src="coach.js?v=2"></script>
+<script src="remuneration.js?v=1"></script>
 </body>
 </html>
