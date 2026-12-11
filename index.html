@@ -339,7 +339,7 @@ function renderAmb() {
   const usdBtn = `<button class="s" id="usdBtn" onclick="showUsd=!showUsd;renderAmb()">${showUsd ? 'Voir en points' : '💵 Convertir en FC'}</button>`;
   let body = '';
   if (tab === 'home') body = `
-    ${handoverAmbHtml()}<div class="grid"><div class="kpi"><small>Mes points</small><b>${showUsd ? usd(totalUsd) : total}</b><div style="margin-top:6px">${usdBtn}</div></div>
+    ${handoverAmbHtml()}<div class="grid">
     ${(D.pays || []).length ? `<div class="kpi"><small>Déjà payé</small><b>${usd(sum(D.pays, 'net_usd'))}</b></div>` : ''}
     <div class="kpi"><small>Clients validés</small><b>${D.sales.filter(s => s.status === 'validated').length}</b></div>
     <div class="kpi"><small>En attente</small><b>${pend}</b></div>
@@ -349,12 +349,12 @@ function renderAmb() {
     <p class="mu" style="margin:6px 0">Donnez ce code à vos clients : ils vous choisissent dans l'application achetée, puis vous remplissez leur formulaire dans « Demandes ».</p>
     <button class="s" onclick="navigator.clipboard.writeText('${esc(me.referral_code)}');toast('Code copié')">Copier le code</button></div>
     ${openReqs.length ? `<div class="card"><h2>📝 ${openReqs.length} client(s) vous attendent</h2><button class="p" onclick="tab='reqs';renderAmb()">Remplir les formulaires</button></div>` : ''}
-    <div class="card"><h2>Évolution des points (6 mois)</h2><canvas id="c1" height="170"></canvas></div>
+    <canvas id="c1" height="1" style="display:none"></canvas>
     <div class="card"><h2>Notifications</h2>${D.notifs.length ? D.notifs.map(n => `<div class="row"><div>${esc(n.message)}<br><small>${fmtD(n.created_at)}</small></div></div>`).join('') : '<p class="mu">Rien pour le moment.</p>'}</div>`;
   if (tab === 'bur' && window.ADG_BI) body = ADG_BI.html();
   if (tab === 'reqs') body = reqsHtml();
   if (tab === 'goals') body = goalsHtml() + (me.is_chief && D.team ? '<div class="sec">👑 Objectifs de mon équipe</div>' + teamGoalsHtml(D.team) : '');
-  if (tab === 'clients') body = `<div class="card"><h2>Mes clients (${D.sales.length})</h2>${D.sales.length ? D.sales.map(s => `<div class="row"><div><b>${esc(s.client_name)}</b> ${tag(s.status)}<br><small>${esc(s.apps?.name || '—')} · ${s.payment_method === 'cash' ? 'Cash' : 'Mobile money'} · ${fmtD(s.created_at)}</small></div><b>${s.status === 'validated' ? '+' + (D.led.find(l => l.sale_id === s.id)?.points ?? 0) : ''}</b></div>`).join('') : '<p class="mu">Aucun client pour l\'instant.</p>'}</div>`;
+  if (tab === 'clients') body = `<div class="card"><h2>Mes clients (${D.sales.length})</h2>${D.sales.length ? D.sales.map(s => `<div class="row"><div><b>${esc(s.client_name)}</b> ${tag(s.status)}<br><small>${esc(s.apps?.name || '—')} · ${s.payment_method === 'cash' ? 'Cash' : 'Mobile money'} · ${fmtD(s.created_at)}</small></div><b></b></div>`).join('') : '<p class="mu">Aucun client pour l\'instant.</p>'}</div>`;
   if (tab === 'pts') body = `<div class="card"><h2>À payer : ${showUsd ? usd(totalUsd) : total + ' points'}</h2><small class="mu">Le compteur repart à zéro à chaque paiement.</small><br>${usdBtn}</div>
     ${myDebtsHtml(D.debts)}${payArchiveHtml(D.pays)}
     <div class="card"><h2>Historique des points</h2>${D.led.length ? D.led.map(l => `<div class="row"><div><b>${esc(l.sales?.client_name || '')}</b><br><small>${esc(l.sales?.apps?.name || '')} · ${fmtD(l.created_at)}${l.payment_id ? ' · ✅ payé' : ''}</small></div><b class="up">${showUsd ? usd(l.usd) : '+' + l.points}</b></div>`).join('') : '<p class="mu">Aucun point pour l\'instant.</p>'}</div>
@@ -362,7 +362,7 @@ function renderAmb() {
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.userHtml();
   if (tab === 'pay' && window.ADG_PAY) body = ADG_PAY.userHtml();
   $('#app').innerHTML = shell('Bonjour ' + esc(firstName(me.full_name)), body,
-    `<nav>${[['home', '🏠 Accueil'], ['reqs', '📝 Demandes' + (openReqs.length ? `<span class="bd">${openReqs.length}</span>` : '')], ['clients', '👥 Clients'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['pts', '⭐ Points']].concat(window.ADG_BI && ADG_BI.has ? [['bur', '📨 Bureau']] : []).map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}" onclick="tab='${k}';openReq=null;renderAmb()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '🏠 Accueil'], ['reqs', '📝 Demandes' + (openReqs.length ? `<span class="bd">${openReqs.length}</span>` : '')], ['clients', '👥 Clients'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire']].concat(window.ADG_BI && ADG_BI.has ? [['bur', '📨 Bureau']] : []).map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}" onclick="tab='${k}';openReq=null;renderAmb()">${l}</button>`).join('')}</nav>`);
   if (tab === 'goals') { drawMyGoals(); if (me.is_chief && D.team) drawTeamGoals(D.team); }
   if (tab === 'home') drawChart('c1', { type: 'line', data: { labels: ms.map(label), datasets: [{ label: 'Points', data: ms.map(sm), borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,.25)', fill: true, tension: .3 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
   if (tab === 'pts') drawChart('c2', { type: 'bar', data: { labels: ms.map(label), datasets: [{ label: 'Clients', data: ms.map(nm), backgroundColor: '#2dd4bf' }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
@@ -752,15 +752,14 @@ function renderMgr() {
   const usdBtn = `<button class="s" onclick="showUsd=!showUsd;renderMgr()">${showUsd ? 'Voir en points' : '💵 Convertir en FC'}</button>`;
   const ms = months(), msum = m => sum(D.mled.filter(l => mk(l.created_at) === m), 'points');
   let body = '';
-  if (tab === 'home') body = `${me.university_id ? '' : '<div class="card"><h2>⏳ En attente d’affectation</h2><p>L’administration ne vous a pas encore affecté d’université. Votre équipe apparaîtra ici dès l’affectation.</p></div>'}${handoverMgrHtml()}${debtWarn(D.debts)}${instrHtml()}<div class="grid"><div class="kpi"><small>Mes points</small><b>${showUsd ? usd(mu) : mp}</b><div style="margin-top:6px">${usdBtn}</div></div>
-    <div class="kpi"><small>Aujourd'hui</small><b>${showUsd ? usd(sum(todayL, 'usd')) : sum(todayL, 'points')}</b></div>
+  if (tab === 'home') body = `${me.university_id ? '' : '<div class="card"><h2>⏳ En attente d’affectation</h2><p>L’administration ne vous a pas encore affecté d’université. Votre équipe apparaîtra ici dès l’affectation.</p></div>'}${handoverMgrHtml()}${debtWarn(D.debts)}${instrHtml()}<div class="grid">
     <div class="kpi"><small>Ambassadeurs actifs</small><b>${active.length}</b></div>
     <div class="kpi"><small>Ventes validées</small><b>${D.sales.filter(s => s.status === 'validated').length}</b></div></div>
     ${toDo ? `<div class="card" style="margin-top:12px"><h2>🔔 ${toDo} ambassadeur(s) à valider</h2><button class="p" onclick="tab='team';renderMgr()">Ouvrir mon équipe</button></div>` : ''}
     <div class="card" style="margin-top:12px"><h2>Résultats d'aujourd'hui — ${esc(D.univ?.name || '')}</h2>
-      ${active.length ? `<table><tr><th>Ambassadeur</th><th>Ventes</th><th>Ses points</th></tr>${active.map(a => { const s = memberStats(a, D.sales, D.led); return `<tr><td>${esc(a.full_name)} ${a.is_chief ? '👑' : ''}</td><td>${s.today}</td><td>${s.todayPts}</td></tr>`; }).join('')}</table>` : '<p class="mu">Aucun ambassadeur actif.</p>'}
-      <p style="margin:10px 0 0"><b>Votre gain du jour : ${sum(todayL, 'points')} points (${usd(sum(todayL, 'usd'))})</b><br><small class="mu">Calcul automatique : vous gagnez ${rate} sur chaque vente validée d'un ambassadeur de votre équipe.</small></p></div>
-    <div class="card"><h2>Évolution de mes points (6 mois)</h2><canvas id="c1" height="170"></canvas></div>
+      ${active.length ? `<table><tr><th>Ambassadeur</th><th>Ventes</th></tr>${active.map(a => { const s = memberStats(a, D.sales, D.led); return `<tr><td>${esc(a.full_name)} ${a.is_chief ? '👑' : ''}</td><td>${s.today}</td></tr>`; }).join('')}</table>` : '<p class="mu">Aucun ambassadeur actif.</p>'}
+      </div>
+    <canvas id="c1" height="1" style="display:none"></canvas>
     <div class="card"><h2>Notifications</h2>${D.notifs.length ? D.notifs.map(n => `<div class="row"><div>${esc(n.message)}<br><small>${fmtD(n.created_at)}</small></div></div>`).join('') : '<p class="mu">Rien pour le moment.</p>'}</div>`;
   if (tab === 'team') {
     const p1 = team.filter(a => a.stage === 'pending'), p2 = team.filter(a => a.stage === 'review'), rest = team.filter(a => a.stage !== 'pending' && a.stage !== 'review');
@@ -783,7 +782,7 @@ function renderMgr() {
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.userHtml();
   if (tab === 'pay' && window.ADG_PAY) body = ADG_PAY.userHtml();
   $('#app').innerHTML = shell('Manager — ' + esc(D.univ?.name || 'Université'), body,
-    `<nav>${[['home', '🏠 Accueil'], ['team', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['sales', '🧾 Ventes'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['pts', '⭐ Points'], ['bur', '📨 Bureau']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderMgr()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '🏠 Accueil'], ['team', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['sales', '🧾 Ventes'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['bur', '📨 Bureau']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderMgr()">${l}</button>`).join('')}</nav>`);
   if (tab === 'goals') drawTeamGoals(D.team);
   if (tab === 'home') drawChart('c1', { type: 'line', data: { labels: ms.map(label), datasets: [{ label: 'Points', data: ms.map(msum), borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,.25)', fill: true, tension: .3 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
 }
