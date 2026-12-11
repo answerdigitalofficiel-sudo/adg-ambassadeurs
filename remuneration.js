@@ -2,7 +2,7 @@
    Onglet « 💼 Salaire » (ambassadeurs, managers) et « 💰 Rémunération » (administration). */
 (function () {
   'use strict';
-  const C = { me: null, meAt: 0, meBusy: false, adm: null, admAt: 0, admBusy: false, dirty: false, m: null };
+  const C = { me: null, meAt: 0, meBusy: false, adm: null, admAt: 0, admBusy: false, dirty: false, m: null, back: 0 };
   const num = n => Math.round(+n || 0).toLocaleString('fr-FR');
   const fc = n => (n === null || n === undefined) ? '—' : num(n) + ' FC';
   const dfr = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', timeZone: 'UTC' }) : '—';
@@ -58,18 +58,18 @@
     const stopped = !P.counting ? `<p class='mu' style='margin:6px 0 0'><small>⏸ Le comptage est arrêté.</small></p>` : '';
     const stage = (isMgr && m.stage_active) ? `<p class='mu' style='margin:6px 0 0'><small>🎓 Mois de stage : votre salaire est calculé sur ${fc(rt.manager_stage)} jusqu’au ${dfr(m.intern_until)}, puis sur ${fc(rt.manager_full)} si vous êtes retenu.</small></p>` : '';
     const over = m.over > 0 ? `<p style='margin:8px 0 0'>🎯 Target dépassé : <b>${num(m.reached)} / ${num(m.target)}</b> (+${num(m.over)}). Le salaire reste au montant fixe ; la prime de dépassement (PDT) est décidée par la direction.</p>` : '';
-    const team = isMgr ? `<small class='mu'>Équipe : ${m.team_size} ambassadeur(s) × ${num(m.monthly_target_per_ambassador)} = target de ${num(m.target)} ce mois-ci.</small><br>` : '';
-    const head = `<div class='card'><h2>💼 Mon salaire · ${esc(mfr(m.month))}</h2>
+    const team = isMgr ? `<small class='mu'>Équipe : ${m.team_size} ambassadeur(s) × ${num(m.monthly_target_per_ambassador)} = target de ${num(m.target)} sur ce mois de travail.</small><br>` : '';
+    const head = `<div class='card'><h2>💼 Mon salaire · ${esc(dfr(m.month) + ' → ' + dfr(m.month_end))}</h2>
       <div style='font-size:1.5em;font-weight:800'>${fc(m.salary_due)}</div>
       <small class='mu'>sur un salaire de base de ${fc(m.base_full)} pour ce mois</small>${bar(ratio)}
       ${team}<small class='mu'>Réalisé ${num(m.reached)} sur un target de ${num(m.target)} (${m.pct == null ? 0 : m.pct} %). Salaire = base × réalisé ÷ target, plafonné à la base.</small>${over}${stage}${stopped}</div>`;
-    const prizes = `<div class='card'><h2>🎁 Mes primes · ${esc(mfr(m.month))}</h2><div style='display:flex;gap:8px;flex-wrap:wrap'>${box('PDT · Prime de dépassement de target', m.pdt)}${box('PRC · Prime de réabonnement client', m.prc)}</div>${m.bonus_note ? `<p style='margin:8px 0 0;white-space:pre-line'><small>${esc(m.bonus_note)}</small></p>` : ''}</div>`;
+    const prizes = `<div class='card'><h2>🎁 Mes primes · ${esc(dfr(m.month) + ' → ' + dfr(m.month_end))}</h2><div style='display:flex;gap:8px;flex-wrap:wrap'>${box('PDT · Prime de dépassement de target', m.pdt)}${box('PRC · Prime de réabonnement client', m.prc)}</div>${m.bonus_note ? `<p style='margin:8px 0 0;white-space:pre-line'><small>${esc(m.bonus_note)}</small></p>` : ''}</div>`;
     const traj = (P.trajectory || []);
     const trajCard = traj.length ? `<div class='card'><h2>📈 Ma trajectoire du mois</h2>${traj.map(t => {
       const diff = t.cum_reached === null || t.cum_reached === undefined ? null : t.cum_reached - t.expected_cum;
       return `<div class='row'><div><b>${dfr(t.from)} – ${dfr(t.to)}</b><br><small class='mu'>Cumul réalisé : ${t.cum_reached === null || t.cum_reached === undefined ? '—' : num(t.cum_reached)} · attendu : ${num(t.expected_cum)}${diff === null ? '' : (diff >= 0 ? ' · ▲ en avance de ' + num(diff) : ' · ▼ en retard de ' + num(-diff))}</small></div><div style='text-align:right'><small class='mu'>Salaire cumulé</small><br><b>${t.salary_cum === null || t.salary_cum === undefined ? '—' : fc(t.salary_cum)}</b></div></div>`;
     }).join('')}</div>` : '';
-    const hist = (P.history || []).length ? `<div class='card'><h2>🧾 Salaires payés</h2>${P.history.map(h => `<div class='row'><div><b>${esc(mfr(h.month))}</b><br><small class='mu'>Salaire ${fc(h.salary)}${h.pdt > 0 ? ' · PDT ' + fc(h.pdt) : ''}${h.prc > 0 ? ' · PRC ' + fc(h.prc) : ''}</small></div><div style='text-align:right'><b>${fc(h.total)}</b></div></div>`).join('')}</div>` : '';
+    const hist = (P.history || []).length ? `<div class='card'><h2>🧾 Salaires payés</h2>${P.history.map(h => `<div class='row'><div><b>Cycle du ${esc(dfr(h.month))}</b><br><small class='mu'>Salaire ${fc(h.salary)}${h.pdt > 0 ? ' · PDT ' + fc(h.pdt) : ''}${h.prc > 0 ? ' · PRC ' + fc(h.prc) : ''}</small></div><div style='text-align:right'><b>${fc(h.total)}</b></div></div>`).join('')}</div>` : '';
     return head + targetsCard(P.periods, isMgr) + prizes + trajCard + hist;
   }
 
@@ -89,7 +89,7 @@
     if (!C.m) C.m = todayK().slice(0, 7);
     try {
       const [ov, st, sc] = await Promise.all([
-        sb.rpc('admin_pay_overview', { p_month: C.m + '-01' }),
+        sb.rpc('admin_pay_overview', { p_back: C.back || 0 }),
         sb.from('pay_settings').select('*').eq('id', 1).maybeSingle(),
         sb.from('pay_schedule').select('*, profiles(full_name)').order('run_at', { ascending: false }).limit(10)]);
       C.adm = { rows: ov.data || [], err: ov.error ? ov.error.message : null, s: st.data || {}, sched: sc.data || [] };
@@ -103,7 +103,7 @@
     const paid = c.paid ? `<p style='margin:6px 0'>✅ Payé le ${dfr(String(c.paid_at).slice(0, 10))} : <b>${fc(c.paid_total)}</b></p>` : '';
     const stageTxt = mgr ? (c.stage_active ? ` · 🎓 stage jusqu’au ${dfr(c.intern_until)}` : '') : '';
     return `<div class='card'><h2>${esc(p.name)} <small class='mu'>· ${mgr ? 'Manager' : 'Ambassadeur'}${p.team ? ' · ' + esc(p.team) : ''}</small></h2>
-      <small class='mu'>${state}${stageTxt}${mgr ? ' · équipe de ' + c.team_size : ''}</small>${perf}
+      <small class='mu'>Cycle ${c.cycle_no || 1} : ${dfr(c.month)} → ${dfr(c.month_end)} · ${state}${stageTxt}${mgr ? ' · équipe de ' + c.team_size : ''}</small>${perf}
       <div>💰 Salaire dû : <b>${fc(c.salary_due)}</b> sur ${fc(c.base_full)}</div>
       <small class='mu'>Argent généré : ${fc(c.revenue_fc)} · Réabonnements : ${c.renewals || 0} (${fc(c.renewals_fc)})${c.over > 0 ? ' · 🎯 dépassement : +' + num(c.over) : ''}</small>${paid}
       <div class='grid' style='margin-top:8px'><div><span class='lb'>PDT (FC)</span><input id=pd-${id} type=number min=0 value='${c.pdt == null ? '' : c.pdt}' placeholder='vide'></div><div><span class='lb'>PRC (FC)</span><input id=pr-${id} type=number min=0 value='${c.prc == null ? '' : c.prc}' placeholder='vide'></div></div>
@@ -121,16 +121,16 @@
     const dflt = new Date(Date.now() + 75 * 60000).toISOString().slice(0, 16);
     const sched = (a.sched || []).map(x => `<div class='row'><div><b>${x.action === 'start' ? '▶ Démarrer' : '⏸ Arrêter'}</b> · ${x.scope === 'all' ? 'tout le monde' : esc((x.profiles && x.profiles.full_name) || 'une personne')}<br><small class='mu'>${new Date(x.run_at).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kinshasa' })} · ${({ pending: '🕒 programmé', done: '✅ fait', cancelled: '✖ annulé', failed: '⚠️ échec' })[x.status] || x.status}${x.result ? ' · ' + esc(x.result) : ''}</small></div>${x.status === 'pending' ? `<button class=s onclick=payCancelSched('${x.id}')>Annuler</button>` : ''}</div>`).join('');
     const control = `<div class='card' oninput=payDirty() onchange=payDirty()><h2>▶️ Comptage de la nouvelle rémunération</h2>
-      <p class='mu' style='margin:0 0 8px'><small>${counted} personne(s) comptée(s) sur ${rows.length}. Tant que le comptage n’est pas démarré, rien n’est calculé pour la personne. Si vous démarrez en cours de mois, le target et le salaire du premier mois sont calculés au prorata des jours de travail restants.</small></p>
+      <p class='mu' style='margin:0 0 8px'><small>${counted} personne(s) comptée(s) sur ${rows.length}. Tant que le comptage n’est pas démarré, rien n’est calculé pour la personne. Le mois de travail de chaque personne commence le jour où le comptage démarre pour elle : démarrage le 20, mois du 20 au 19 du mois suivant, puis cycle suivant. Le stage d’un manager dure son premier mois.</small></p>
       <div class='acts'><button class=p onclick=payStartAll()>▶ Démarrer pour tous</button><button class=s onclick=payStopAll()>⏸ Arrêter pour tous</button></div>
       <p class='mu' style='margin:12px 0 4px'><small>Programmer un démarrage ou un arrêt (tous ou une personne) :</small></p>
       <div class='grid'><div><span class='lb'>Pour qui</span><select id=ps-w><option value=all>Tout le monde</option>${people}</select></div><div><span class='lb'>Action</span><select id=ps-a><option value=start>Démarrer</option><option value=stop>Arrêter</option></select></div></div>
       <span class='lb'>Quand (heure de Kinshasa)</span><input id=ps-d type=datetime-local value='${dflt}'><button class=s onclick=paySched()>Programmer</button>${sched}</div>`;
-    const totals = `<div class='card'><h2>📊 ${esc(mfr(C.m + '-01'))}</h2><span class='lb'>Mois affiché</span><input id=pm-m type=month value='${C.m}' onchange=payMonth()>
+    const totals = `<div class='card'><h2>📊 Cycles de rémunération</h2><span class='lb'>Cycle affiché (chaque personne a le sien)</span><select id=pm-m onchange=payMonth()><option value=0 ${(C.back || 0) === 0 ? 'selected' : ''}>Cycle en cours</option><option value=1 ${C.back === 1 ? 'selected' : ''}>Cycle précédent</option><option value=2 ${C.back === 2 ? 'selected' : ''}>Il y a 2 cycles</option></select>
       <div style='margin-top:8px'>Salaires dûs : <b>${fc(tot.sal)}</b> · PDT décidées : <b>${fc(tot.pdt)}</b> · PRC décidées : <b>${fc(tot.prc)}</b></div><small class='mu'>Argent généré (ventes validées des personnes comptées) : ${fc(tot.rev)} · réabonnements : ${tot.ren}</small>${a.err ? `<p style='color:#c0392b'>${esc(a.err)}</p>` : ''}</div>`;
     const settings = `<div class='card' oninput=payDirty() onchange=payDirty()><h2>⚙️ Montants de base</h2>
       <div class='grid'><div><span class='lb'>Manager (FC / mois)</span><input id=ps-mf type=number value='${s.manager_full || 1610000}'></div><div><span class='lb'>Manager, 1er mois de stage</span><input id=ps-ms type=number value='${s.manager_stage || 1150000}'></div></div>
-      <div class='grid'><div><span class='lb'>Ambassadeur (FC / mois)</span><input id=ps-af type=number value='${s.ambassador_full || 600000}'></div><div><span class='lb'>Durée du stage (jours)</span><input id=ps-sd type=number value='${s.stage_days == null ? 30 : s.stage_days}'></div></div>
+      <div class='grid'><div><span class='lb'>Ambassadeur (FC / mois)</span><input id=ps-af type=number value='${s.ambassador_full || 600000}'></div></div>
       <button class=s onclick=paySaveSettings()>Enregistrer les montants</button></div>`;
     return control + totals + rows.map(personCard).join('') + settings;
   }
@@ -153,10 +153,10 @@
     ctl(who === 'all' ? 'all' : 'person', who === 'all' ? null : who, action, run.toISOString(), (action === 'start' ? 'Programmer le démarrage' : 'Programmer l’arrêt') + ' du comptage à la date choisie ?');
   };
   window.payCancelSched = async id => { const { error } = await sb.rpc('admin_pay_cancel_schedule', { p_id: id }); if (error) return alert(error.message); toast('Programmation annulée'); loadAdm(); };
-  window.payMonth = () => { C.m = $('#pm-m').value || C.m; C.dirty = false; C.adm = null; loadAdm(); };
+  window.payMonth = () => { C.back = +$('#pm-m').value || 0; C.dirty = false; C.adm = null; loadAdm(); };
   window.paySaveBonus = async id => {
     const v = k => { const x = ($('#' + k + '-' + id).value || '').trim(); return x === '' ? null : +x; };
-    const { error } = await sb.rpc('admin_pay_bonus', { p_person: id, p_month: C.m + '-01', p_pdt: v('pd'), p_prc: v('pr'), p_note: ($('#pn-' + id).value || '').trim() || null });
+    const { error } = await sb.rpc('admin_pay_bonus', { p_person: id, p_month: (((C.adm && C.adm.rows) || []).find(x => x.id === id) || { calc: {} }).calc.month || null, p_pdt: v('pd'), p_prc: v('pr'), p_note: ($('#pn-' + id).value || '').trim() || null });
     if (error) return alert(error.message);
     C.dirty = false; toast('🎁 Primes enregistrées'); loadAdm();
   };
@@ -173,13 +173,13 @@
     const ended = new Date(c.month_end + 'T23:59:59+01:00') < new Date();
     const method = prompt('Moyen de paiement pour ' + p.name + ' (ex. M-Pesa, Airtel Money, Orange Money) :', String(p.momo || '').trim().split(' ')[0] || ''); if (method === null) return;
     const ref = prompt('Référence du paiement (facultatif) :', ''); if (ref === null) return;
-    if (!confirm('Payer ' + p.name + ' : ' + fc(total) + ' (salaire ' + fc(c.salary_due) + ', PDT ' + fc(c.pdt || 0) + ', PRC ' + fc(c.prc || 0) + ') pour ' + mfr(c.month) + ' ?' + (ended ? '' : ' ATTENTION : le mois n’est pas terminé.') + ' Les dettes ouvertes seront déduites.')) return;
+    if (!confirm('Payer ' + p.name + ' : ' + fc(total) + ' (salaire ' + fc(c.salary_due) + ', PDT ' + fc(c.pdt || 0) + ', PRC ' + fc(c.prc || 0) + ') pour le cycle du ' + dfr(c.month) + ' au ' + dfr(c.month_end) + ' ?' + (ended ? '' : ' ATTENTION : le mois n’est pas terminé.') + ' Les dettes ouvertes seront déduites.')) return;
     const { error } = await sb.rpc('admin_pay_salary', { p_person: id, p_month: c.month, p_method: method, p_reference: ref, p_expected: total, p_allow_open: !ended });
     if (error) return alert(error.message);
     toast('✅ Salaire payé'); loadAdm();
   };
   window.paySaveSettings = async () => {
-    const { error } = await sb.rpc('admin_pay_settings_save', { p_manager_full: +$('#ps-mf').value, p_manager_stage: +$('#ps-ms').value, p_ambassador_full: +$('#ps-af').value, p_stage_days: +$('#ps-sd').value });
+    const { error } = await sb.rpc('admin_pay_settings_save', { p_manager_full: +$('#ps-mf').value, p_manager_stage: +$('#ps-ms').value, p_ambassador_full: +$('#ps-af').value, p_stage_days: (C.adm && C.adm.s && C.adm.s.stage_days) || 30 });
     if (error) return alert(error.message);
     C.dirty = false; toast('✅ Montants enregistrés'); loadAdm();
   };
