@@ -1,6 +1,6 @@
 // Service worker minimal : rend l'application installable et garde l'enveloppe en cache.
 // Les données (Supabase) ne sont jamais mises en cache.
-const CACHE = 'adg-v2';
+const CACHE = 'adg-v3';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/logo-mark.svg'];
 
 self.addEventListener('install', e => {
