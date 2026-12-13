@@ -185,6 +185,7 @@
     const ver = `<div class='card'><h2>📞 Rappels à faire (contacts tirés au hasard)</h2><p class='mu' style='margin:0 0 8px'><small>Appelez ou écrivez à ces personnes : « Un manager vous a-t-il présenté l’application aujourd’hui ? ». Un contact « faux » est rejeté et retiré du compte du manager.</small></p><button class=s onclick=fieldDraw()>🎲 Tirer au sort les rappels du jour</button>${vrows}</div>`;
     const settings = `<details class='card' oninput=fieldDirty() onchange=fieldDirty()><summary><b>⚙️ Réglages du terrain</b></summary>
       <label style='display:block;margin:8px 0 4px'><input id=fs-en type=checkbox ${s.enabled === false ? '' : 'checked'} style='width:auto'> Suivi actif (contrôles et relances)</label>
+      <label style='display:block;margin:4px 0'><input id=fs-su type=checkbox ${s.allow_sunday ? 'checked' : ''} style='width:auto' onchange=fieldSunday()> Autoriser le terrain le dimanche (pour tester)</label>
       <div class='grid'><div><span class='lb'>Contacts par jour</span><input id=fs-dc type=number value='${s.daily_contacts || 10}'></div><div><span class='lb'>Contrôles par jour</span><input id=fs-ck type=number value='${s.checks_per_day == null ? 3 : s.checks_per_day}'></div></div>
       <div class='grid'><div><span class='lb'>Contrôles à partir de</span><input id=fs-ws type=time value='${esc(s.window_start || '09:30')}'></div><div><span class='lb'>Jusqu’à</span><input id=fs-we type=time value='${esc(s.window_end || '16:30')}'></div></div>
       <div class='grid'><div><span class='lb'>Délai de réponse (minutes)</span><input id=fs-rm type=number value='${s.response_min || 15}'></div><div><span class='lb'>Relance si pas de pointage à</span><input id=fs-rt type=time value='${esc(s.reminder_time || '09:30')}'></div></div>
@@ -194,6 +195,11 @@
     return head + cards + ver + settings;
   }
   window.fieldDirty = () => { C.dirty = true; };
+  window.fieldSunday = async () => {
+    const { error } = await sb.rpc('admin_field_sunday', { p_on: $('#fs-su').checked });
+    if (error) return alert(error.message);
+    toast($('#fs-su').checked ? '✅ Terrain autorisé le dimanche (test)' : 'Dimanche : repos'); C.dirty = false; loadAd();
+  };
   window.fieldDay = () => { C.day = $('#ft-d').value || todayK(); C.dirty = false; C.ad = null; loadAd(); };
   window.fieldBig = im => { const big = im.style.width === '100%'; im.style.width = big ? '72px' : '100%'; im.style.height = big ? '96px' : 'auto'; if (im.parentNode) im.parentNode.style.display = big ? 'inline-block' : 'block'; };
   window.fieldDraw = async () => { const { error } = await sb.rpc('admin_field_verify_list', { p_day: C.day }); if (error) return alert(error.message); toast('🎲 Rappels tirés au sort'); C.dirty = false; loadAd(); };
