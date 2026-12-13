@@ -9,7 +9,7 @@
   const mfr = d => new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const isTyping = () => typeof typing === 'function' && typing();
   function rerender() {
-    if (!me || tab !== 'pay' || isTyping()) return;
+    if (!me || (tab !== 'pay' && tab !== 'remu') || isTyping()) return;
     if (me.role === 'admin') renderAdmin(); else if (me.role === 'manager') renderMgr(); else renderAmb();
   }
   const ratePct = (r, t) => (t > 0 ? pct(r, t) : 0);
