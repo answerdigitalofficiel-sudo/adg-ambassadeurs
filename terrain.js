@@ -145,11 +145,12 @@
   async function loadAd() {
     if (C.adBusy) return; C.adBusy = true; if (!C.day) C.day = todayK();
     try {
-      const [ov, st, vf] = await Promise.all([
+      const [ov, st, vf, pe] = await Promise.all([
         sb.rpc('admin_field_overview', { p_day: C.day }),
         sb.from('field_settings').select('*').eq('id', 1).maybeSingle(),
-        sb.from('field_contacts').select('id, first_name, phone, place, comment, interest, rating, status, verify_note, profiles!field_contacts_manager_id_fkey(full_name)').eq('day', C.day).eq('verify_flag', true).order('created_at')]);
-      C.ad = { rows: ov.data || [], err: ov.error ? ov.error.message : null, s: st.data || {}, ver: vf.data || [] };
+        sb.from('field_contacts').select('id, first_name, phone, place, comment, interest, rating, status, verify_note, profiles!field_contacts_manager_id_fkey(full_name)').eq('day', C.day).eq('verify_flag', true).order('created_at'),
+        sb.from('profiles').select('id, full_name, role').in('role', ['manager', 'ambassador']).order('full_name')]);
+      C.ad = { rows: ov.data || [], err: ov.error ? ov.error.message : null, s: st.data || {}, ver: vf.data || [], people: pe.data || [] };
     } catch (e) { C.ad = C.ad || { rows: [], err: 'Chargement impossible', s: {}, ver: [] }; }
     C.adBusy = false; C.adAt = Date.now(); rerender('terrain');
   }
@@ -191,8 +192,10 @@
       <div class='grid'><div><span class='lb'>Délai de réponse (minutes)</span><input id=fs-rm type=number value='${s.response_min || 15}'></div><div><span class='lb'>Relance si pas de pointage à</span><input id=fs-rt type=time value='${esc(s.reminder_time || '09:30')}'></div></div>
       <div class='grid'><div><span class='lb'>Accompagnements par jour</span><input id=fs-ac type=number value='${s.accomp_per_day == null ? 1 : s.accomp_per_day}'></div><div><span class='lb'>Contacts à rappeler (%)</span><input id=fs-vp type=number value='${s.verify_pct == null ? 20 : s.verify_pct}'></div></div>
       <button class=s onclick=fieldSaveSettings()>Enregistrer</button></details>`;
+    const popts = (a.people || []).map(p => `<option value='${p.id}'>${esc(p.full_name)} (${p.role === 'manager' ? 'manager' : 'ambassadeur'})</option>`).join('');
+    const tools = `<details class='card'><summary><b>🧹 Outils de test</b></summary><p class='mu' style='margin:8px 0'><small>Remet une personne à zéro après vos essais. Les selfies de test sont supprimés. Un compte qui a déjà reçu un salaire ne peut pas être réinitialisé côté rémunération.</small></p><span class='lb'>Personne</span><select id=ft-rp>${popts}</select><label style='display:block;margin:6px 0'><input id=ft-rt type=checkbox checked style='width:auto'> Terrain (pointages, selfies, contrôles, contacts, pistes, accompagnements)</label><label style='display:block;margin:6px 0'><input id=ft-rm type=checkbox style='width:auto'> Rémunération (comptage, stage, primes, programmations)</label><button class=s onclick=fieldReset()>🧹 Remettre cette personne à zéro</button></details>`;
     setTimeout(hydrate, 60);
-    return head + cards + ver + settings;
+    return head + cards + ver + settings + tools;
   }
   window.fieldDirty = () => { C.dirty = true; };
   window.fieldSunday = async () => {
@@ -214,6 +217,18 @@
     const { error } = await sb.rpc('admin_field_settings_save', { p_enabled: $('#fs-en').checked, p_daily: +$('#fs-dc').value, p_checks: +$('#fs-ck').value, p_ws: $('#fs-ws').value, p_we: $('#fs-we').value, p_resp: +$('#fs-rm').value, p_remind: $('#fs-rt').value, p_accomp: +$('#fs-ac').value, p_verify: +$('#fs-vp').value });
     if (error) return alert(error.message);
     C.dirty = false; toast('✅ Réglages enregistrés'); loadAd();
+  };
+
+  window.fieldReset = async () => {
+    const sel = $('#ft-rp'); if (!sel || !sel.value) return alert('Choisissez une personne.');
+    const terrain = $('#ft-rt').checked, pay = $('#ft-rm').checked;
+    if (!terrain && !pay) return alert('Cochez ce qu’il faut remettre à zéro.');
+    const name = sel.options[sel.selectedIndex].text;
+    if (!confirm('Remettre à zéro : ' + name + ' ?\n' + (terrain ? '• terrain (selfies supprimés)\n' : '') + (pay ? '• rémunération\n' : '') + 'Cette action est définitive.')) return;
+    toast('Réinitialisation…');
+    const { error } = await sb.functions.invoke('adg-reset', { body: { person_id: sel.value, terrain, pay } });
+    if (error) { let m = error.message; try { const b = await error.context.json(); if (b && b.error) m = b.error; } catch (e) { /* ignore */ } return alert(m); }
+    toast('🧹 ' + name + ' remis à zéro'); C.dirty = false; C.ad = null; C.m = null; C.a = null; loadAd();
   };
 
   window.ADG_FIELD = { mgrHtml, ambHtml, adminHtml };
