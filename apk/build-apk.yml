@@ -1,0 +1,96 @@
+name: Construire l'APK Android (ADG)
+
+# L'APK est une coque Android qui ouvre le site ADG en direct :
+# toute mise à jour du site est visible tout de suite dans l'application, sans réinstaller.
+# Ce workflow n'ajoute que le fichier downloads/ADG.apk : le site web n'est pas modifié.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Préparer le projet Android
+        run: |
+          set -euo pipefail
+          mkdir apk-build && cd apk-build
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          mkdir www
+          echo '<!doctype html><meta charset="utf-8"><title>ADG</title>' > www/index.html
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.answerdigital.adg",
+            "appName": "ADG Bureau",
+            "webDir": "www",
+            "server": {
+              "url": "https://adg-ambassadeurs.vercel.app/",
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+
+      - name: Autorisations (caméra, micro, position) et icône ADG
+        run: |
+          set -euo pipefail
+          cd apk-build
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <application#' "$M"
+          grep -q ACCESS_FINE_LOCATION "$M"
+          grep -q 'android.permission.CAMERA' "$M"
+          R=android/app/src/main/res
+          find "$R" -name 'ic_launcher*' -delete
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "$R/mipmap-$d"
+            cp ../icons/icon-512.png "$R/mipmap-$d/ic_launcher.png"
+            cp ../icons/icon-512.png "$R/mipmap-$d/ic_launcher_round.png"
+          done
+
+      - name: Construire l'APK
+        run: |
+          set -euo pipefail
+          cd apk-build/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          ls -l app/build/outputs/apk/debug/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ADG-apk
+          path: apk-build/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publier l'APK sur le site (downloads/ADG.apk)
+        run: |
+          set -euo pipefail
+          mkdir -p downloads
+          cp apk-build/android/app/build/outputs/apk/debug/app-debug.apk downloads/ADG.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add downloads/ADG.apk
+          git commit -m "APK Android : nouvelle version" || { echo "Rien à publier"; exit 0; }
+          git pull --rebase origin main
+          git push origin HEAD:main
