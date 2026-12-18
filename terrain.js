@@ -116,7 +116,7 @@
   window.fieldOut = async () => {
     const rep = ($('#fr-rep').value || '').trim();
     if (rep.length < 15) return alert('Rapport trop court : dites ce que vous avez fait, ce qui a bloqué et votre plan de demain.');
-    try { const p = await shot('out', '🏁 Selfie de fin de journée'); const { error } = await sb.rpc('field_check_out', { p_selfie: p, p_report: rep }); if (error) throw error; toast('🏁 Journée terminée'); loadM(); } catch (e) { fail(e); }
+    try { const p = await shot('out', '🏁 Selfie de fin de journée'); const { error } = await sb.rpc('field_check_out', { p_selfie: p, p_report: rep, ...posArgs() }); if (error) throw error; toast('🏁 Journée terminée'); loadM(); } catch (e) { fail(e); }
   };
   window.fieldAdd = async () => {
     const { error } = await sb.rpc('field_add_contact', { p_first: $('#fc-n').value, p_phone: $('#fc-p').value, p_place: $('#fc-l').value, p_interest: $('#fc-i').value, p_rating: +$('#fc-r').value, p_comment: $('#fc-c').value });
