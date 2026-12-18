@@ -111,7 +111,7 @@
     const leads = `<div class='card'><small class='mu'>Pistes confiées à votre équipe (30 jours) : ${S.leads_30d || 0} · gagnées : ${S.leads_won_30d || 0}</small></div>`;
     return `<div class='card'><h2>📍 Ma journée de terrain</h2>${day}</div>` + targets + form + contactsCard + accCard + leads;
   }
-  window.fieldIn = async () => { try { const p = await shot('in', '📸 Selfie de début de journée'); const { error } = await sb.rpc('field_check_in', { p_selfie: p }); if (error) throw error; toast('✅ Journée commencée'); loadM(); } catch (e) { fail(e); } };
+  window.fieldIn = async () => { try { const p = await shot('in', '📸 Selfie de début de journée'); const { error } = await sb.rpc('field_check_in', { p_selfie: p, ...posArgs() }); if (error) throw error; toast('✅ Journée commencée'); loadM(); } catch (e) { fail(e); } };
   window.fieldCheck = async id => { try { const p = await shot('check', '📍 Contrôle de présence'); const { error } = await sb.rpc('field_check_done', { p_check: id, p_selfie: p }); if (error) throw error; toast('✅ Contrôle réussi'); poll(); loadM(); } catch (e) { fail(e); } };
   window.fieldOut = async () => {
     const rep = ($('#fr-rep').value || '').trim();
