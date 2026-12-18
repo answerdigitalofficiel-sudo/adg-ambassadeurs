@@ -42,7 +42,31 @@
       };
     });
   }
+  /* Position GPS obligatoire : l'espace selfie ne s'ouvre qu'après acceptation, la position part avec la photo (invisible pour le manager) */
+  let POS = null;
+  const posArgs = () => POS ? { p_lat: POS.lat, p_lng: POS.lng, p_acc: POS.acc } : {};
+  function askPosition(title) {
+    return new Promise((resolve, reject) => {
+      const w = document.createElement('div');
+      w.style.cssText = 'position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:14px';
+      w.innerHTML = `<div style='background:var(--card,#fff);color:var(--tx,#111);border-radius:14px;padding:14px;width:100%;max-width:420px'><h2 style='margin:0 0 8px'>${title}</h2><p style='margin:0 0 8px'>📍 Pour ouvrir le selfie, vous devez d’abord accepter d’envoyer votre position. Elle sera transmise à l’administration avec votre photo.</p><p data-m style='margin:6px 0'></p><div class='acts'><button class=p data-a=ok>📍 Accepter et partager ma position</button><button class=s data-a=no>Annuler</button></div></div>`;
+      document.body.appendChild(w);
+      const msg = w.querySelector('[data-m]'), ok = w.querySelector('[data-a=ok]');
+      const close = () => w.remove();
+      w.querySelector('[data-a=no]').onclick = () => { close(); reject(new Error('annulé')); };
+      ok.onclick = () => {
+        if (!navigator.geolocation) { msg.style.color = '#c0392b'; msg.textContent = 'Localisation indisponible sur cet appareil : le selfie ne peut pas être envoyé.'; return; }
+        ok.disabled = true; msg.style.color = ''; msg.textContent = 'Localisation en cours…';
+        navigator.geolocation.getCurrentPosition(
+          p => { close(); resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); },
+          err => { ok.disabled = false; msg.style.color = '#c0392b'; msg.textContent = (err && err.code === 1) ? 'Position refusée. Autorisez la localisation pour ce site dans les réglages du navigateur, puis réessayez : sans position, le selfie ne s’ouvre pas.' : 'Position introuvable. Activez le GPS, placez-vous à découvert, puis réessayez.'; },
+          { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      };
+    });
+  }
   async function shot(kind, title) {
+    POS = null;
+    POS = await askPosition(title);
     const blob = await snap(title);
     const path = me.id + '/' + todayK() + '/' + kind + '-' + Date.now() + '.jpg';
     const r = await sb.storage.from('field-selfies').upload(path, blob, { contentType: 'image/jpeg' });
