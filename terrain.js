@@ -54,14 +54,29 @@
       const msg = w.querySelector('[data-m]'), ok = w.querySelector('[data-a=ok]');
       const close = () => w.remove();
       w.querySelector('[data-a=no]').onclick = () => { close(); reject(new Error('annulé')); };
-      ok.onclick = () => {
-        if (!navigator.geolocation) { msg.style.color = '#c0392b'; msg.textContent = 'Localisation indisponible sur cet appareil : le selfie ne peut pas être envoyé.'; return; }
-        ok.disabled = true; msg.style.color = ''; msg.textContent = 'Localisation en cours…';
-        navigator.geolocation.getCurrentPosition(
-          p => { close(); resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); },
-          err => { ok.disabled = false; msg.style.color = '#c0392b'; msg.textContent = (err && err.code === 1) ? 'Position refusée. Autorisez la localisation pour ce site dans les réglages du navigateur, puis réessayez : sans position, le selfie ne s’ouvre pas.' : 'Position introuvable. Activez le GPS, placez-vous à découvert, puis réessayez.'; },
-          { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+      const HELP = 'Position bloquée par le navigateur. Pour l’autoriser : appuyez sur ⋮ (ou sur le cadenas) → Paramètres du site → Localisation → Autoriser, puis revenez ici : la vérification se relance toute seule.';
+      let tries = 0, busy = false;
+      const fail = txt => { busy = false; ok.disabled = false; ok.textContent = '🔄 Réessayer'; msg.style.color = '#c0392b'; msg.textContent = txt; };
+      const run = () => {
+        if (busy) return;
+        if (!navigator.geolocation) { fail('Localisation indisponible sur cet appareil : le selfie ne peut pas être envoyé.'); return; }
+        busy = true; tries++; ok.disabled = true; msg.style.color = ''; msg.textContent = 'Localisation en cours… (essai ' + tries + ')';
+        const got = p => { busy = false; close(); resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); };
+        navigator.geolocation.getCurrentPosition(got, err => {
+          if (err && err.code === 1) { fail(HELP); return; }
+          navigator.geolocation.getCurrentPosition(got, () => fail('Position introuvable. Activez la localisation du téléphone, placez-vous à découvert, puis appuyez sur Réessayer.'), { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
       };
+      const retryable = () => w.isConnected && !busy && ok.textContent.indexOf('Réessayer') >= 0;
+      const onVis = () => { if (!w.isConnected) { document.removeEventListener('visibilitychange', onVis); return; } if (!document.hidden && retryable()) run(); };
+      document.addEventListener('visibilitychange', onVis);
+      try {
+        navigator.permissions.query({ name: 'geolocation' }).then(st => {
+          if (st.state === 'denied') fail(HELP);
+          st.onchange = () => { if (st.state !== 'denied' && retryable()) run(); };
+        }).catch(() => { /* API absente : on s’en passe */ });
+      } catch (e) { /* ignore */ }
+      ok.onclick = run;
     });
   }
   async function shot(kind, title) {
