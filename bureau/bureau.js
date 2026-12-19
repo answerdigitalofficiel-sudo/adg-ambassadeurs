@@ -174,7 +174,7 @@ async function invite(e) {
   act(async () => {
     const t = await rpc('bureau_invite', { p_role: role, p_dept: ['ceo', 'assistant'].includes(role) ? null : ($('#vD') ? $('#vD').value : null), p_name: $('#vN').value, p_email: $('#vE').value, p_phone: $('#vP').value, p_address: $('#vA').value });
     const url = location.origin + location.pathname + '?invite=' + t;
-    $('#vOut').innerHTML = `<div class="box" style="margin-top:10px"><small>Lien à envoyer à la personne (valable 14 jours)</small><input readonly value="${esc(url)}" onclick="this.select()"><div class="acts"><button class="ok" onclick="navigator.clipboard.writeText('${esc(url)}');BU.toast('Lien copié')">Copier</button><a class="s btn" target="_blank" href="https://wa.me/${String($('#vP').value || '').replace(/\D/g, '')}?text=${encodeURIComponent('Voici votre lien pour créer votre compte ADG Bureau : ' + url)}">Envoyer par WhatsApp</a><button class="s" onclick="BU.go('org')">Actualiser la liste</button></div></div>`;
+    $('#vOut').innerHTML = `<div class="box" style="margin-top:10px"><small>Lien à envoyer à la personne (valable 3 jours)</small><input readonly value="${esc(url)}" onclick="this.select()"><div class="acts"><button class="ok" onclick="navigator.clipboard.writeText('${esc(url)}');BU.toast('Lien copié')">Copier</button><a class="s btn" target="_blank" href="https://wa.me/${String($('#vP').value || '').replace(/\D/g, '')}?text=${encodeURIComponent('Voici votre lien pour créer votre compte ADG Bureau : ' + url)}">Envoyer par WhatsApp</a><button class="s" onclick="BU.go('org')">Actualiser la liste</button></div></div>`;
   }, 'Personne enregistrée');
 }
 function grantsCard(ms) {
