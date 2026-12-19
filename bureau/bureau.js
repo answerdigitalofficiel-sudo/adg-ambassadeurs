@@ -211,7 +211,7 @@ async function tCom() {
 }
 async function comTeam() {
   const t = await rpc('bureau_manager_team', { p_manager: sub.id }), m = (window.__mg || []).find(x => x.manager_id === sub.id) || {};
-  return `<button class="s" onclick="BU.back()">← Retour</button><p class="hello">Équipe de ${esc(m.full_name || 'manager')} — ${esc(m.university_name || '')}</p><div class="card"><div style="overflow-x:auto"><table><tr><th>Ambassadeur</th><th>État</th><th>Auj.</th><th>7 j</th><th>Total</th></tr>${t.map(a => `<tr><td><b>${esc(a.full_name)}</b> ${a.is_chief ? '👑' : ''}<br><small><a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a></small></td><td><small>${a.active ? esc(a.stage) : 'suspendu'}</small></td><td><b>${a.sales_today}</b></td><td>${a.sales_7d}</td><td>${a.validated_sales}</td><td>${a.points}</td></tr>`).join('') || '<tr><td colspan="6" class="mu">Aucun ambassadeur.</td></tr>'}</table></div></div>`;
+  return `<button class="s" onclick="BU.back()">← Retour</button><p class="hello">Équipe de ${esc(m.full_name || 'manager')} — ${esc(m.university_name || '')}</p><div class="card"><div style="overflow-x:auto"><table><tr><th>Ambassadeur</th><th>État</th><th>Auj.</th><th>7 j</th><th>Total</th></tr>${t.map(a => `<tr><td><b>${esc(a.full_name)}</b> ${a.is_chief ? '👑' : ''}<br><small><a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a></small></td><td><small>${a.active ? esc(a.stage) : 'suspendu'}</small></td><td><b>${a.sales_today}</b></td><td>${a.sales_7d}</td><td>${a.validated_sales}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">Aucun ambassadeur.</td></tr>'}</table></div></div>`;
 }
 async function comGroup() {
   const f = await rpc('bureau_group_feed', { p_univ: sub.id, p_limit: 200 });
