@@ -121,7 +121,7 @@ const CFG = { URL: 'https://kearpnvypzztnnltmrpp.supabase.co', KEY: 'sb_publisha
 
 const sb = window.supabase.createClient(CFG.URL, CFG.KEY);
 let me = null, D = {}, tab = 'home', F = { amb: '', status: '' }, authMode = 'login', charts = {}, chan = null, deferredInstall = null;
-let avatarUrl = '', showUsd = false, openReq = null, pollT = null, univs = [], univLoaded = 0;
+let avatarUrl = '', pollT = null, univs = [], univLoaded = 0;
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -176,10 +176,10 @@ function showAuth(err = '') {
   <div class="tabs"><button class="s" onclick="authMode='login';showAuth()" ${authMode === 'login' ? 'style="border-color:var(--ac)"' : ''}>Connexion</button>
   <button class="s" onclick="authMode='signup';showAuth()" ${authMode === 'signup' ? 'style="border-color:var(--ac)"' : ''}>Inscription</button></div>
   <form onsubmit="doAuth(event)" oninput="authSave()" onchange="authSave()">
-  ${authMode === 'signup' ? '<input id="fn" placeholder="Nom complet" required><input id="ph" placeholder="Téléphone (ex: +243...)" required><select id="rr" onchange="rrChange()"><option value="ambassador">Je m’inscris comme ambassadeur</option><option value="manager">Je m’inscris comme manager</option></select><div id="unw">' + (univs.length ? '<select id="un" required><option value="">— Votre université —</option>' + univs.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('') + '</select>' : '<p class="mu" style="font-size:13px">Chargement des universités… (si la liste reste vide, vérifiez votre connexion)</p>') + '</div>' : ''}
+  ${authMode === 'signup' ? '<input id="fn" placeholder="Nom complet" required><input id="ph" placeholder="Téléphone (ex: +243...)" required><select id="rr" onchange="rrChange()"><option value="ambassador">Je m’inscris comme ambassadeur</option><option value="manager">Je m’inscris comme manager</option></select><div id="unw">' + (univs.length ? '<select id="un" required><option value="">— Votre zone —</option>' + univs.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('') + '</select>' : '<p class="mu" style="font-size:13px">Chargement des zones… (si la liste reste vide, vérifiez votre connexion)</p>') + '</div>' : ''}
   <input id="em" type="email" placeholder="Email" required>${pwField('pw', 'Mot de passe (6+ caractères)')}
   <p class="err">${esc(err)}</p><button class="p">${authMode === 'login' ? 'Se connecter' : 'Créer mon compte'}</button></form>
-  ${authMode === 'signup' ? '<p class="mu" style="font-size:13px;margin:10px 0 0">Ambassadeur : votre inscription est validée par le manager de votre université, puis votre dossier par l’administration. Manager : l’administration valide votre inscription puis vous affecte une université.</p>' : ''}</div><div style="text-align:center;margin:10px 0 0"><button class="s" onclick="openShare()">📲 Partager l'application (QR code)</button></div>${sig()}</div>`;
+  ${authMode === 'signup' ? '<p class="mu" style="font-size:13px;margin:10px 0 0">Ambassadeur : votre inscription est validée par le manager de votre zone, puis votre dossier par l’administration. Manager : l’administration valide votre inscription puis vous affecte une zone.</p>' : ''}</div><div style="text-align:center;margin:10px 0 0"><button class="s" onclick="openShare()">📲 Partager l'application (QR code)</button></div>${sig()}</div>`;
   authRestore();
 }
 /* Brouillon du formulaire d'inscription : les champs tapés (hors mot de passe) survivent à un rechargement ou à un réaffichage */
@@ -192,10 +192,10 @@ async function doAuth(e) {
   const email = $('#em').value.trim(), password = $('#pw').value;
   let r;
   const rrv = ($('#rr') && $('#rr').value) || 'ambassador';
-  if (authMode === 'signup' && rrv !== 'manager' && !($('#un') && $('#un').value)) return showAuth('Choisissez votre université : elle est obligatoire pour vous inscrire.');
+  if (authMode === 'signup' && rrv !== 'manager' && !($('#un') && $('#un').value)) return showAuth('Choisissez votre zone : elle est obligatoire pour vous inscrire.');
   if (authMode === 'signup') r = await sb.auth.signUp({ email, password, options: { data: { full_name: $('#fn').value.trim(), phone: $('#ph').value.trim(), university_id: rrv === 'manager' ? '' : ($('#un') ? $('#un').value : ''), requested_role: rrv } } });
   else r = await sb.auth.signInWithPassword({ email, password });
-  if (r.error) return showAuth(/UNIVERSITE_REQUISE|Database error saving new user/i.test(r.error.message) ? 'Votre université est obligatoire pour vous inscrire.' : r.error.message);
+  if (r.error) return showAuth(/UNIVERSITE_REQUISE|Database error saving new user/i.test(r.error.message) ? 'Votre zone est obligatoire pour vous inscrire.' : r.error.message);
   if (!r.data.session) return showAuth('Compte créé. Vérifiez votre email pour confirmer, puis connectez-vous.');
   boot();
 }
@@ -209,7 +209,7 @@ async function boot() {
   if (!session) return showAuth();
   const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
   if (error || !data) { try { const bm = await sb.from('bureau_members').select('id').eq('user_id', session.user.id).maybeSingle(); if (bm.data) { location.href = 'bureau/'; return; } } catch (e) { /* Bureau pas encore installé */ } return showAuth('Profil introuvable.'); }
-  me = data; tab = 'home'; openReq = null;
+  me = data; tab = 'home';
   try { const ot = localStorage.getItem('adg-open-tab'); if (ot) { localStorage.removeItem('adg-open-tab'); if (me.role === 'admin') tab = ot; } } catch (e) { /* ignoré */ }
   try { localStorage.removeItem('adg_auth_draft'); } catch (e) { /* ignore */ }
   avatarUrl = me.avatar_path ? await signed(me.avatar_path) : '';
@@ -226,25 +226,25 @@ async function boot() {
 
 /* ---------- Université obligatoire : écran bloquant pour tout ambassadeur qui n'en a pas ---------- */
 function mgrPendingScreen() {
-  $('#app').innerHTML = shell('Bienvenue ' + esc(firstName(me.full_name)), `<div class="card"><h2>⏳ Inscription de manager reçue</h2><p>Merci ${esc(firstName(me.full_name))} ! L’administration examine votre inscription. Une fois validée, elle vous affectera une université. Cet écran s’actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`);
+  $('#app').innerHTML = shell('Bienvenue ' + esc(firstName(me.full_name)), `<div class="card"><h2>⏳ Inscription de manager reçue</h2><p>Merci ${esc(firstName(me.full_name))} ! L’administration examine votre inscription. Une fois validée, elle vous affectera une zone. Cet écran s’actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`);
 }
 async function univGate() {
   const { data } = await sb.rpc('list_universities');
   const list = data || [];
-  $('#app').innerHTML = shell('Une dernière étape, ' + esc(firstName(me.full_name)), `<div class="card"><h2>🎓 Indiquez votre université</h2>
-    <p>Pour continuer, vous devez indiquer l'université dont vous faites partie. Vos ventes seront rattachées au manager de cette université.</p>
-    ${list.length ? `<select id="gu"><option value="">— Votre université —</option>${list.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>
-    <p class="err" id="gue"></p><button class="p" onclick="saveUniv()">Confirmer mon université</button>
+  $('#app').innerHTML = shell('Une dernière étape, ' + esc(firstName(me.full_name)), `<div class="card"><h2>🎓 Indiquez votre zone</h2>
+    <p>Pour continuer, vous devez indiquer la zone dont vous faites partie. Vos ventes seront rattachées au manager de cette zone.</p>
+    ${list.length ? `<select id="gu"><option value="">— Votre zone —</option>${list.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>
+    <p class="err" id="gue"></p><button class="p" onclick="saveUniv()">Confirmer ma zone</button>
     <p class="mu" style="font-size:13px">Ce choix est définitif : seule l'administration pourra le modifier.</p>`
-    : `<p class="err">Aucune université n'est disponible pour le moment. Contactez l'administration.</p><button class="s" onclick="boot()">Réessayer</button>`}</div>`);
+    : `<p class="err">Aucune zone n'est disponible pour le moment. Contactez l'administration.</p><button class="s" onclick="boot()">Réessayer</button>`}</div>`);
 }
 async function saveUniv() {
   const sel = $('#gu'), er = $('#gue'); er.textContent = '';
-  if (!sel.value) { er.textContent = 'Choisissez votre université.'; return; }
+  if (!sel.value) { er.textContent = 'Choisissez votre zone.'; return; }
   if (!confirm('Confirmer « ' + sel.selectedOptions[0].text + ' » ? Ce choix est définitif : seule l\'administration pourra le modifier.')) return;
   const { error } = await sb.rpc('set_my_university', { p_univ: sel.value });
   if (error) { er.textContent = errMsg(error); return; }
-  toast('Université enregistrée'); boot();
+  toast('Zone enregistrée'); boot();
 }
 
 /* ================= INSCRIPTION AMBASSADEUR : étapes ================= */
@@ -255,13 +255,13 @@ function subSelf() {
 function renderStage() {
   const s = me.stage, n = esc(firstName(me.full_name));
   let body = '';
-  if (s === 'pending') body = `<div class="card"><h2>⏳ Inscription reçue</h2><p>Merci ${n} ! Le manager de votre université (ou à défaut l'administration) examine votre inscription <b>(étape 1 sur 2)</b>. Vous serez prévenu automatiquement : cet écran s'actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
+  if (s === 'pending') body = `<div class="card"><h2>⏳ Inscription reçue</h2><p>Merci ${n} ! Le manager de votre zone (ou à défaut l'administration) examine votre inscription <b>(étape 1 sur 2)</b>. Vous serez prévenu automatiquement : cet écran s'actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
   if (s === 'kyc') body = `<div class="card"><h2>✅ Étape 1 validée — complétez votre dossier</h2>${me.refusal_reason ? `<p class="err"><b>❌ Dossier refusé par l'administration :</b> ${esc(me.refusal_reason)}</p>` : ''}<p class="mu">Ces informations restent privées et servent uniquement à vérifier votre identité et à vous verser vos gains.</p>
     <form onsubmit="doKyc(event)"><span class="lb">Photo de profil (visage visible)</span><input id="kf1" type="file" accept="image/*" required>
     <span class="lb">Capture ou photo de votre pièce d'identité (bien visible)</span><input id="kf2" type="file" accept="image/*" required>
     <span class="lb">Réseau mobile money</span><select id="kn"><option>Airtel Money</option><option>Orange Money</option><option>M-Pesa</option><option>Africell Money</option><option>Autre</option></select>
     <input id="km" type="tel" placeholder="Numéro mobile money (ex: 0999...)" required><p class="err" id="ke"></p><button class="p" id="kb">Envoyer mon dossier</button></form></div>`;
-  if (s === 'review') body = `<div class="card"><h2>🔎 Dossier en cours de vérification</h2><p>Merci ${n}. Le manager de votre université (ou à défaut l'administration) vérifie votre dossier <b>(étape 2 sur 2)</b>, puis le soumet à l'administration. Votre espace s'ouvrira après validation de l'administration et activation par votre manager.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
+  if (s === 'review') body = `<div class="card"><h2>🔎 Dossier en cours de vérification</h2><p>Merci ${n}. Le manager de votre zone (ou à défaut l'administration) vérifie votre dossier <b>(étape 2 sur 2)</b>, puis le soumet à l'administration. Votre espace s'ouvrira après validation de l'administration et activation par votre manager.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
   if (s === 'submitted') body = `<div class="card"><h2>📤 Dossier transmis à l'administration</h2><p>Merci ${n}. Votre manager a vérifié votre dossier et l'a soumis à l'administration, qui va le valider ou vous expliquer ce qu'il faut corriger.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
   if (s === 'approved') body = `<div class="card"><h2>✅ Dossier validé par l'administration</h2><p>Félicitations ${n} ! Il ne reste qu'à attendre que votre manager active votre compte. Cet écran s'actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
   $('#app').innerHTML = shell('Bienvenue ' + n, body);
@@ -280,16 +280,14 @@ async function doKyc(e) {
 
 /* ---------- Message de bienvenue + guide ---------- */
 const TOUR = [
-  ['#codeCard', 'Voici votre code ambassadeur. Donnez-le à vos clients : ils vous choisiront dans l\'application achetée.'],
-  ['nav [data-t=reqs]', 'Demandes : quand un client vous choisit, son formulaire arrive ici. Vous le remplissez, l\'administration valide.'],
+  ['#codeCard', 'Voici votre code ambassadeur. Donnez-le à vos clients : ils le saisissent au moment de payer et la vente vous est attribuée.'],
   ['nav [data-t=clients]', 'Clients : suivez chaque client et son statut (en attente, validé).'],
-  ['nav [data-t=pts]', 'Points : votre historique et votre progression mois par mois.'],
-  ['#usdBtn', 'Touchez ici pour convertir vos points en francs congolais (FC).']
+  ['nav [data-t=pay]', 'Salaire : votre rémunération, calculée à partir de vos ventes validées avec votre code.']
 ];
 let tourI = -1;
 function welcome() {
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'wm';
-  m.innerHTML = `<div style="text-align:center">${LOGO(64, true)}<h2 style="margin-top:10px">🎉 Bienvenue dans l'équipe, ${esc(firstName(me.full_name))} !</h2><p>Votre compte ambassadeur est actif. Votre code :</p><p style="font-size:24px;font-weight:800;letter-spacing:1px;margin:4px 0">${esc(me.referral_code)}</p><p class="mu">Chaque client validé vous rapporte des points, convertibles en dollars.</p><button class="p" onclick="$('#wm').remove();startTour()">Découvrir l'application</button><button class="s" style="margin-top:8px" onclick="$('#wm').remove();endTour()">Plus tard</button></div>`;
+  m.innerHTML = `<div style="text-align:center">${LOGO(64, true)}<h2 style="margin-top:10px">🎉 Bienvenue dans l'équipe, ${esc(firstName(me.full_name))} !</h2><p>Votre compte ambassadeur est actif. Votre code :</p><p style="font-size:24px;font-weight:800;letter-spacing:1px;margin:4px 0">${esc(me.referral_code)}</p><p class="mu">Chaque vente réalisée avec votre code fait avancer votre objectif et votre salaire.</p><button class="p" onclick="$('#wm').remove();startTour()">Découvrir l'application</button><button class="s" style="margin-top:8px" onclick="$('#wm').remove();endTour()">Plus tard</button></div>`;
   document.body.appendChild(m);
 }
 function startTour() { tab = 'home'; renderAmb(); tourI = 0; showTour(); }
@@ -310,18 +308,16 @@ function endTour() {
 /* ================= AMBASSADEUR ================= */
 async function loadAmb() {
   await ensureGoals();
-  const [led, sales, notifs, apps, reqs, debts, pays, tgs, prg] = await Promise.all([
-    sb.from('points_ledger').select('*, sales(client_name, apps(name))').eq('ambassador_id', me.id).order('created_at', { ascending: false }),
+  const [sales, notifs, apps, debts, pays, tgs, prg] = await Promise.all([
     sb.from('sales').select('*, apps(name)').eq('ambassador_id', me.id).order('created_at', { ascending: false }),
     sb.from('notifications').select('*').eq('ambassador_id', me.id).order('created_at', { ascending: false }).limit(20),
     sb.from('apps').select('*').eq('active', true),
-    sb.from('client_requests').select('*, apps(name, price, currency)').eq('ambassador_id', me.id).order('created_at', { ascending: false }).limit(40),
     sb.from('debts').select('*').eq('person_id', me.id).order('created_at', { ascending: false }),
     sb.from('payments').select('*').eq('person_id', me.id).order('created_at', { ascending: false }),
     sb.from('targets').select('*').gte('end_date', addDays(todayK(), -29)),
     sb.from('daily_progress').select('*').gte('day', addDays(todayK(), -29))
   ]);
-  D = { led: led.data || [], sales: sales.data || [], notifs: notifs.data || [], apps: apps.data || [], reqs: reqs.data || [], debts: debts.data || [], pays: pays.data || [], targets: tgs.data || [], prog: prg.data || [] };
+  D = { led: [], sales: sales.data || [], notifs: notifs.data || [], apps: apps.data || [], debts: debts.data || [], pays: pays.data || [], targets: tgs.data || [], prog: prg.data || [] };
   D.team = me.is_chief ? await loadTeamGoals() : null;
   const lm = await sb.from('leader_messages').select('*').eq('ambassador_id', me.id).order('day', { ascending: false }).limit(14);
   D.msgs = lm.data || [];
@@ -329,81 +325,34 @@ async function loadAmb() {
 }
 function subAmb() {
   chan = sb.channel('amb-' + me.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `ambassador_id=eq.${me.id}` },
-    async p => { toast('🎉 ' + p.new.message); await loadAmb(); if (!openReq && tourI < 0) renderAmb(); }).subscribe();
+    async p => { toast('🎉 ' + p.new.message); await loadAmb(); if (tourI < 0) renderAmb(); }).subscribe();
 }
 function renderAmb() {
-  const total = unpaid(D.led).reduce((a, l) => a + l.points, 0), totalUsd = unpaid(D.led).reduce((a, l) => a + (+l.usd || 0), 0);
   const ms = months(), cur = ms[5], prev = ms[4];
-  const sm = m => D.led.filter(l => mk(l.created_at) === m).reduce((a, l) => a + l.points, 0);
   const nm = m => D.sales.filter(s => s.status === 'validated' && mk(s.validated_at || s.created_at) === m).length;
   const pend = D.sales.filter(s => s.status === 'pending').length;
-  const openReqs = D.reqs.filter(r => r.status === 'open');
-  const usdBtn = `<button class="s" id="usdBtn" onclick="showUsd=!showUsd;renderAmb()">${showUsd ? 'Voir en points' : '💵 Convertir en FC'}</button>`;
   let body = '';
   if (tab === 'home') body = `
     ${handoverAmbHtml()}<div class="grid">
     ${(D.pays || []).length ? `<div class="kpi"><small>Déjà payé</small><b>${usd(sum(D.pays, 'net_usd'))}</b></div>` : ''}
     <div class="kpi"><small>Clients validés</small><b>${D.sales.filter(s => s.status === 'validated').length}</b></div>
     <div class="kpi"><small>En attente</small><b>${pend}</b></div>
-    <div class="kpi"><small>Ce mois vs dernier</small><b>${sm(cur)}</b> ${trend(sm(cur), sm(prev))}</div></div>
+    <div class="kpi"><small>Ventes ce mois vs dernier</small><b>${nm(cur)}</b> ${trend(nm(cur), nm(prev))}</div></div>
     <div style="margin-top:12px">${debtWarn(D.debts)}${(window.perCard && perCard()) || (() => { const g = activeTg(D.targets || [], 'day'); if (!g) return ''; const r = dayRows(D.targets || [], D.prog || [], 1)[0].reached; return `<div class="card"><h2>🎯 Target du jour : ${r} / ${g.target}</h2>${bar(pct(r, g.target))}<button class="s" onclick="tab='goals';renderAmb()">Voir mon message du jour</button></div>`; })()}</div>
     <div class="card" id="codeCard" style="margin-top:12px"><h2>Mon code ambassadeur${me.is_chief ? ' · 👑 en chef' : ''}</h2><b style="font-size:22px;letter-spacing:1px">${esc(me.referral_code)}</b>
-    <p class="mu" style="margin:6px 0">Donnez ce code à vos clients : ils vous choisissent dans l'application achetée, puis vous remplissez leur formulaire dans « Demandes ».</p>
+    <p class="mu" style="margin:6px 0">Donnez ce code à vos clients : ils le saisissent au moment de payer et la vente vous est attribuée automatiquement.</p>
     <button class="s" onclick="navigator.clipboard.writeText('${esc(me.referral_code)}');toast('Code copié')">Copier le code</button></div>
-    ${openReqs.length ? `<div class="card"><h2>📝 ${openReqs.length} client(s) vous attendent</h2><button class="p" onclick="tab='reqs';renderAmb()">Remplir les formulaires</button></div>` : ''}
     <canvas id="c1" height="1" style="display:none"></canvas>
     <div class="card"><h2>Notifications</h2>${D.notifs.length ? D.notifs.map(n => `<div class="row"><div>${esc(n.message)}<br><small>${fmtD(n.created_at)}</small></div></div>`).join('') : '<p class="mu">Rien pour le moment.</p>'}</div>`;
   if (tab === 'bur' && window.ADG_BI) body = ADG_BI.html();
-  if (tab === 'reqs') body = reqsHtml();
   if (tab === 'goals') body = goalsHtml() + (me.is_chief && D.team ? '<div class="sec">👑 Objectifs de mon équipe</div>' + teamGoalsHtml(D.team) : '');
-  if (tab === 'clients') body = `<div class="card"><h2>Mes clients (${D.sales.length})</h2>${D.sales.length ? D.sales.map(s => `<div class="row"><div><b>${esc(s.client_name)}</b> ${tag(s.status)}<br><small>${esc(s.apps?.name || '—')} · ${s.payment_method === 'cash' ? 'Cash' : 'Mobile money'} · ${fmtD(s.created_at)}</small></div><b></b></div>`).join('') : '<p class="mu">Aucun client pour l\'instant.</p>'}</div>`;
-  if (tab === 'pts') body = `<div class="card"><h2>À payer : ${showUsd ? usd(totalUsd) : total + ' points'}</h2><small class="mu">Le compteur repart à zéro à chaque paiement.</small><br>${usdBtn}</div>
-    ${myDebtsHtml(D.debts)}${payArchiveHtml(D.pays)}
-    <div class="card"><h2>Historique des points</h2>${D.led.length ? D.led.map(l => `<div class="row"><div><b>${esc(l.sales?.client_name || '')}</b><br><small>${esc(l.sales?.apps?.name || '')} · ${fmtD(l.created_at)}${l.payment_id ? ' · ✅ payé' : ''}</small></div><b class="up">${showUsd ? usd(l.usd) : '+' + l.points}</b></div>`).join('') : '<p class="mu">Aucun point pour l\'instant.</p>'}</div>
-    <div class="card"><h2>Clients validés par mois</h2><canvas id="c2" height="170"></canvas></div>`;
+  if (tab === 'clients') body = `<div class="card"><h2>Mes clients (${D.sales.length})</h2>${D.sales.length ? D.sales.map(s => `<div class="row"><div><b>${esc(s.client_name)}</b> ${tag(s.status)}<br><small>${esc(s.apps?.name || '—')} · ${fmtD(s.created_at)}</small></div><b></b></div>`).join('') : '<p class="mu">Aucun client pour l\'instant.</p>'}</div>`;
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.userHtml();
   if (tab === 'pay' && window.ADG_PAY) body = ADG_PAY.userHtml();
   if (tab === 'pistes' && window.ADG_FIELD) body = ADG_FIELD.ambHtml();
   $('#app').innerHTML = shell('Bonjour ' + esc(firstName(me.full_name)), body,
-    `<nav>${[['home', '🏠 Accueil'], ['reqs', '📝 Demandes' + (openReqs.length ? `<span class="bd">${openReqs.length}</span>` : '')], ['clients', '👥 Clients'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['pistes', '📍 Pistes']].concat(window.ADG_BI && ADG_BI.has ? [['bur', '📨 Bureau']] : []).map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}" onclick="tab='${k}';openReq=null;renderAmb()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '🏠 Accueil'], ['clients', '👥 Clients'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['pistes', '📍 Pistes']].concat(window.ADG_BI && ADG_BI.has ? [['bur', '📨 Bureau']] : []).map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAmb()">${l}</button>`).join('')}</nav>`);
   if (tab === 'goals') { drawMyGoals(); if (me.is_chief && D.team) drawTeamGoals(D.team); }
-  if (tab === 'home') drawChart('c1', { type: 'line', data: { labels: ms.map(label), datasets: [{ label: 'Points', data: ms.map(sm), borderColor: '#4ade80', backgroundColor: 'rgba(74,222,128,.25)', fill: true, tension: .3 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
-  if (tab === 'pts') drawChart('c2', { type: 'bar', data: { labels: ms.map(label), datasets: [{ label: 'Clients', data: ms.map(nm), backgroundColor: '#2dd4bf' }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
-}
-
-/* ---------- Demandes clients : formulaire rempli par l'ambassadeur ---------- */
-function reqsHtml() {
-  const open = D.reqs.filter(r => r.status === 'open'), done = D.reqs.filter(r => r.status !== 'open');
-  const form = r => `<form onsubmit="sendReq(event,'${r.id}')">
-    <div class="box"><small>Application</small><b>${esc(r.apps?.name || '')}</b> · Prix : <b>${esc(r.apps?.price)} ${esc(r.apps?.currency || 'FC')}</b> <small>(non modifiable)</small></div>
-    <div class="box"><small>Ambassadeur (non modifiable)</small><b>${esc(me.full_name)}</b> · <b>${esc(me.referral_code)}</b></div>
-    <div class="box"><small>Compte du client</small><b>${esc(r.client_email)}</b></div>
-    <input id="rn" placeholder="Nom complet du client" required><input id="rp" type="tel" placeholder="Numéro de téléphone du client" required>
-    <textarea id="rt" rows="2" placeholder="Note (optionnel)"></textarea><p class="err" id="re"></p>
-    <button class="p" id="rs">Envoyer à l'administration</button><button type="button" class="s" style="margin-top:8px;width:100%" onclick="openReq=null;renderAmb()">Annuler</button></form>`;
-  return `<div class="card"><h2>Clients à enregistrer (${open.length})</h2>${open.length ? open.map(r => `<div class="row" style="flex-direction:column;align-items:stretch"><div><b>${esc(r.client_email)}</b><br><small>${esc(r.apps?.name || '')} · ${fmtD(r.created_at)}</small></div>
-    ${openReq === r.id ? form(r) : `<div class="acts"><button class="ok" onclick="openReq='${r.id}';renderAmb()">Remplir le formulaire</button><button class="s" onclick="declineReq('${r.id}')">Refuser</button></div>`}</div>`).join('') : '<p class="mu">Aucune demande pour le moment. Quand un client vous choisit, il apparaît ici.</p>'}</div>
-    ${done.length ? `<div class="card"><h2>Historique</h2>${done.map(r => `<div class="row"><div><b>${esc(r.client_email)}</b><br><small>${esc(r.apps?.name || '')} · ${fmtD(r.created_at)}</small></div><span class="tag ${r.status === 'submitted' ? 't-validated' : 't-rejected'}">${r.status === 'submitted' ? 'Envoyé' : 'Refusé'}</span></div>`).join('')}</div>` : ''}`;
-}
-async function sendReq(e, id) {
-  e.preventDefault();
-  const b = $('#rs'), er = $('#re');
-  er.textContent = '';
-  b.disabled = true; b.textContent = 'Envoi en cours…';
-  try {
-    /* Le paiement du client est automatique : plus de moyen de paiement ni de preuve à fournir. */
-    const args = { p_request: id, p_name: $('#rn').value, p_phone: $('#rp').value, p_method: 'mobile_money', p_proof_url: null, p_note: $('#rt').value };
-    let { error } = await sb.rpc('submit_request_form', args);
-    /* Compatibilité : tant que la base exige encore une preuve pour le mobile money, on réessaie sans exigence de preuve. */
-    if (error && /Preuve requise/i.test(error.message || '')) ({ error } = await sb.rpc('submit_request_form', { ...args, p_method: 'cash' }));
-    if (error) throw error;
-    toast('Formulaire envoyé : en attente de validation de l\'administration');
-    openReq = null; await loadAmb(); renderAmb();
-  } catch (x) { er.textContent = errMsg(x); b.disabled = false; b.textContent = 'Envoyer à l\'administration'; }
-}
-async function declineReq(id) {
-  if (!confirm('Refuser cette demande ? Le client devra choisir un autre ambassadeur ou payer directement.')) return;
-  await sb.rpc('cancel_client_request', { p_request: id }); await loadAmb(); renderAmb();
 }
 
 /* ---------- Formulaire vente manuelle (admin) ---------- */
@@ -457,9 +406,8 @@ function subAdmin() {
 }
 const ambStats = a => {
   const ms = months(), mine = D.sales.filter(s => s.ambassador_id === a.id), v = mine.filter(s => s.status === 'validated');
-  const pts = D.led.filter(l => l.ambassador_id === a.id);
   const c = m => v.filter(s => mk(s.validated_at || s.created_at) === m).length;
-  return { total: v.length, pending: mine.filter(s => s.status === 'pending').length, points: pts.reduce((x, l) => x + l.points, 0), usd: pts.reduce((x, l) => x + (+l.usd || 0), 0), cur: c(ms[5]), prev: c(ms[4]), last: v[0]?.validated_at || v[0]?.created_at };
+  return { total: v.length, pending: mine.filter(s => s.status === 'pending').length, cur: c(ms[5]), prev: c(ms[4]), last: v[0]?.validated_at || v[0]?.created_at };
 };
 function renderAdmin() {
   const ms = months();
@@ -492,20 +440,20 @@ function renderAdmin() {
   if (tab === 'ambs') {
     const p1 = D.ambs.filter(a => a.stage === 'pending' && !hasMgr(a)), p2 = D.ambs.filter(a => a.stage === 'review' && !hasMgr(a)), p15 = D.ambs.filter(a => a.stage === 'kyc');
     const del = a => `<button class="ko" onclick="delAmb('${a.id}','${esc(a.full_name).replace(/'/g, '')}')">🗑</button>`;
-    const un = a => esc((D.univ.find(u => u.id === a.university_id) || {}).name || 'Sans université');
+    const un = a => esc((D.univ.find(u => u.id === a.university_id) || {}).name || 'Sans zone');
     body = broadcastCard() + `${p1.length ? `<div class="sec">Étape 1 — Inscriptions à valider (${p1.length})</div><div class="card">${p1.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${un(a)} · <a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a> · ${fmtD(a.created_at)}</small></div><div class="acts"><button class="ok" onclick="setStage('${a.id}','kyc')">✔ Valider</button>${del(a)}</div></div>`).join('')}</div>` : ''}
     ${p2.length ? `<div class="sec">Étape 2 — Dossiers à vérifier (${p2.length})</div><div class="card">${p2.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${un(a)} · ${esc(a.momo_network || '')} ${esc(a.momo_number || '')}</small></div><div class="acts"><button class="s" onclick="viewKyc('${a.id}')">Voir le dossier</button>${del(a)}</div></div>`).join('')}</div>` : ''}
     ${p15.length ? `<div class="sec">Dossier en cours de remplissage (${p15.length})</div><div class="card">${p15.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${un(a)} · étape 1 validée</small></div>${del(a)}</div>`).join('')}</div>` : ''}
     ${D.cands.length ? `<div class="sec">Managers à valider (${D.cands.length})</div><div class="card">${D.cands.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small><a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a> · ${fmtD(a.created_at)}</small></div><div class="acts"><button class="ok" onclick="validateMgr('${a.id}')">✔ Valider</button>${del(a)}</div></div>`).join('')}</div>` : ''}
     ${D.ambs.filter(a => a.stage === 'submitted').length ? `<div class="sec">Dossiers soumis par les managers (${D.ambs.filter(a => a.stage === 'submitted').length})</div><div class="card">${D.ambs.filter(a => a.stage === 'submitted').map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${un(a)} · ${esc(a.momo_network || '')} ${esc(a.momo_number || '')}</small></div><div class="acts"><button class="s" onclick="viewKyc('${a.id}')">Voir le dossier</button></div></div>`).join('')}</div>` : ''}
-    <div class="sec">Affectation des managers</div><div class="card">${D.mgrs.map(m => `<div class="row"><div><b>${esc(m.full_name)}</b><br><small>${m.university_id ? un(m) : 'Sans université'}</small></div><div class="acts"><select style="margin:0" onchange="setMgrUniv('${m.id}',this.value)"><option value="">— ${m.university_id ? 'Changer' : 'Affecter'} —</option>${D.univ.filter(u => u.active && u.id !== m.university_id).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>${m.university_id ? `<button class="ko" onclick="setMgrUniv('${m.id}','')">Retirer</button>` : ''}</div></div>`).join('') || '<p class="mu">Aucun manager.</p>'}</div>
-    <div class="sec">Managers (${D.mgrs.length})</div><div class="card"><p class="mu" style="margin:0 0 8px"><small>Chaque manager valide lui-même les nouveaux ambassadeurs de son université. Vous voyez ici leur nombre et leur identité enregistrée ; vous ne validez que dans une université sans manager.</small></p>${D.mgrs.map(m => { const g = D.mled.filter(l => l.manager_id === m.id); return `<div class="row"><div><b>${esc(m.full_name)}</b> ${m.active ? '' : '<span class="tag t-rejected">Suspendu</span>'}<br><small>${un(m)} · 👥 ${nbTeam(m)} · ${showUsd ? usd(sum(g, 'usd')) : sum(g, 'points') + ' pts'}</small></div><div class="acts"><button class="s" onclick="showTeamIdentity('${m.id}')">👥 Équipe</button><button class="s" onclick="mgrActiveAny('${m.id}',${!m.active})">${m.active ? 'Suspendre' : 'Réactiver'}</button><button class="s" onclick="unsetMgr('${m.id}')">Retirer</button>${del(m)}</div></div>`; }).join('') || '<p class="mu">Aucun manager. Une personne s\'inscrit normalement, puis vous la nommez manager dans l\'onglet 🏫 Univ.</p>'}</div>
+    <div class="sec">Affectation des managers</div><div class="card">${D.mgrs.map(m => `<div class="row"><div><b>${esc(m.full_name)}</b><br><small>${m.university_id ? un(m) : 'Sans zone'}</small></div><div class="acts"><select style="margin:0" onchange="setMgrUniv('${m.id}',this.value)"><option value="">— ${m.university_id ? 'Changer' : 'Affecter'} —</option>${D.univ.filter(u => u.active && u.id !== m.university_id).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>${m.university_id ? `<button class="ko" onclick="setMgrUniv('${m.id}','')">Retirer</button>` : ''}</div></div>`).join('') || '<p class="mu">Aucun manager.</p>'}</div>
+    <div class="sec">Managers (${D.mgrs.length})</div><div class="card"><p class="mu" style="margin:0 0 8px"><small>Chaque manager valide lui-même les nouveaux ambassadeurs de sa zone. Vous voyez ici leur nombre et leur identité enregistrée ; vous ne validez que dans une zone sans manager.</small></p>${D.mgrs.map(m => { const g = D.mled.filter(l => l.manager_id === m.id); return `<div class="row"><div><b>${esc(m.full_name)}</b> ${m.active ? '' : '<span class="tag t-rejected">Suspendu</span>'}<br><small>${un(m)} · 👥 ${nbTeam(m)} · ${showUsd ? usd(sum(g, 'usd')) : sum(g, 'points') + ' pts'}</small></div><div class="acts"><button class="s" onclick="showTeamIdentity('${m.id}')">👥 Équipe</button><button class="s" onclick="mgrActiveAny('${m.id}',${!m.active})">${m.active ? 'Suspendre' : 'Réactiver'}</button><button class="s" onclick="unsetMgr('${m.id}')">Retirer</button>${del(m)}</div></div>`; }).join('') || '<p class="mu">Aucun manager. Une personne s\'inscrit normalement, puis vous la nommez manager dans l\'onglet 🏫 Univ.</p>'}</div>
     <div class="sec">Ambassadeurs actifs (${actifs.length})</div><div class="card"><div style="margin-bottom:8px">${usdBtn}</div><div style="overflow-x:auto"><table><tr><th>Nom</th><th>Univ.</th><th>Validés</th><th>Att.</th><th>${showUsd ? 'Gains' : 'Points'}</th><th>Mois</th><th></th></tr>
     ${actifs.map(a => { const s = ambStats(a); return `<tr><td><a href="${wa(a.phone)}" target="_blank">${esc(a.full_name)}</a> ${a.is_chief ? '👑' : ''}${a.active ? '' : ' <small class="down">(suspendu)</small>'}<br><small>${esc(a.referral_code)}${a.momo_number ? ' · ' + esc(a.momo_network || '') + ' ' + esc(a.momo_number) : ''}</small></td><td><small>${un(a)}</small></td><td>${s.total}</td><td>${s.pending}</td><td><b>${showUsd ? usd(s.usd) : s.points}</b></td><td>${s.cur} ${trend(s.cur, s.prev)}</td><td style="white-space:nowrap"><button class="s" onclick="mgrActiveAny('${a.id}',${!a.active})">${a.active ? 'Suspendre' : 'Réact.'}</button> ${del(a)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="mu">Aucun ambassadeur actif.</td></tr>'}</table></div></div>`;
   }
   if (tab === 'univ') {
     const free = D.ambs.filter(a => !a.university_id);
-    body = `<div class="card"><h2>Ajouter une université</h2><form onsubmit="addUniv(event)"><input id="un1" placeholder="Nom de l'université" required><button class="p">Ajouter</button></form></div>` +
+    body = `<div class="card"><h2>Ajouter une zone</h2><form onsubmit="addUniv(event)"><input id="un1" placeholder="Nom de la zone" required><button class="p">Ajouter</button></form></div>` +
       D.univ.map(u => {
         const mgr = D.mgrs.find(m => m.university_id === u.id), team = D.ambs.filter(a => a.university_id === u.id), tIds = team.map(a => a.id);
         const sv = D.sales.filter(s => s.status === 'validated' && tIds.includes(s.ambassador_id)).length, g = mgr ? D.mled.filter(l => l.manager_id === mgr.id) : [];
@@ -517,7 +465,7 @@ function renderAdmin() {
           ${team.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b> ${a.is_chief ? '👑' : ''} ${a.active ? '' : '<span class="tag t-rejected">Suspendu</span>'}<br><small>${stageTxt[a.stage]}</small></div><div class="acts">${a.stage === 'active' ? `<button class="s" onclick="mgrChief('${a.id}',${!a.is_chief})">${a.is_chief ? 'Retirer chef' : '👑 Chef'}</button>` : ''}</div></div>`).join('')}
           <div class="acts"><button class="s" onclick="toggleUniv('${u.id}',${!u.active})">${u.active ? 'Masquer' : 'Afficher'}</button>${usdBtn}</div></div>`;
       }).join('') +
-      (free.length ? `<div class="sec">Ambassadeurs sans université</div><div class="card">${free.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b></div><select style="width:55%;margin:0" onchange="setUniv('${a.id}',this.value)"><option value="">— Affecter —</option>${D.univ.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>`).join('')}</div>` : '');
+      (free.length ? `<div class="sec">Ambassadeurs sans zone</div><div class="card">${free.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b></div><select style="width:55%;margin:0" onchange="setUniv('${a.id}',this.value)"><option value="">— Affecter —</option>${D.univ.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>`).join('')}</div>` : '');
   }
   if (tab === 'journal' && window.ADG_JR) body = ADG_JR.html();
   if (tab === 'pay') body = payTabHtml();
@@ -609,12 +557,12 @@ async function refuseAmb(id) {
 async function validateMgr(id) {
   const { error } = await sb.rpc('admin_validate_manager', { p_user: id });
   if (error) return alert(error.message);
-  toast('Manager validé : affectez-lui une université'); await refresh();
+  toast('Manager validé : affectez-lui une zone'); await refresh();
 }
 async function setMgrUniv(id, v) {
   const { error } = await sb.rpc('admin_set_manager_university', { p_user: id, p_univ: v || null });
   if (error) return alert(error.message);
-  toast(v ? 'Université affectée' : 'Manager retiré de son université'); await refresh();
+  toast(v ? 'Université affectée' : 'Manager retiré de sa zone'); await refresh();
 }
 async function viewKyc(id) {
   const a = D.ambs.find(x => x.id === id); if (!a) return;
@@ -756,7 +704,7 @@ function renderMgr() {
   const usdBtn = `<button class="s" onclick="showUsd=!showUsd;renderMgr()">${showUsd ? 'Voir en points' : '💵 Convertir en FC'}</button>`;
   const ms = months(), msum = m => sum(D.mled.filter(l => mk(l.created_at) === m), 'points');
   let body = '';
-  if (tab === 'home') body = `${me.university_id ? '' : '<div class="card"><h2>⏳ En attente d’affectation</h2><p>L’administration ne vous a pas encore affecté d’université. Votre équipe apparaîtra ici dès l’affectation.</p></div>'}${handoverMgrHtml()}${debtWarn(D.debts)}${instrHtml()}<div class="grid">
+  if (tab === 'home') body = `${me.university_id ? '' : '<div class="card"><h2>⏳ En attente d’affectation</h2><p>L’administration ne vous a pas encore affecté d’zone. Votre équipe apparaîtra ici dès l’affectation.</p></div>'}${handoverMgrHtml()}${debtWarn(D.debts)}${instrHtml()}<div class="grid">
     <div class="kpi"><small>Ambassadeurs actifs</small><b>${active.length}</b></div>
     <div class="kpi"><small>Ventes validées</small><b>${D.sales.filter(s => s.status === 'validated').length}</b></div></div>
     ${toDo ? `<div class="card" style="margin-top:12px"><h2>🔔 ${toDo} ambassadeur(s) à valider</h2><button class="p" onclick="tab='team';renderMgr()">Ouvrir mon équipe</button></div>` : ''}
@@ -937,7 +885,7 @@ function payPeople() {
   });
 }
 function payTabHtml() {
-  const all = payPeople(), un = a => esc((D.univ.find(u => u.id === a.university_id) || {}).name || 'Sans université');
+  const all = payPeople(), un = a => esc((D.univ.find(u => u.id === a.university_id) || {}).name || 'Sans zone');
   const list = (F.pf === 'all' ? all : all.filter(x => x.gross > 0 || x.pts > 0 || x.debt > 0)).sort((a, b) => b.net - a.net || b.debt - a.debt);
   const names = [...new Set(D.pays.map(x => x.person_name))].sort(), arch = D.pays.filter(x => !F.pp || x.person_name === F.pp);
   const openD = D.debts.filter(d => d.status === 'open'), nm = id => ((D.ambs.concat(D.mgrs)).find(x => x.id === id) || {}).full_name || '—';
@@ -983,13 +931,13 @@ async function repayDebt(id, left) {
 }
 async function cancelDebt(id) { if (!confirm('Annuler cette dette ? Le reste dû sera effacé.')) return; const { error } = await sb.rpc('admin_cancel_debt', { p_id: id }); if (error) return alert(error.message); toast('Dette annulée'); await refresh(); }
 
-/* ---------- Admin : universités, managers ---------- */
+/* ---------- Admin : zones, managers ---------- */
 async function addUniv(e) { e.preventDefault(); const { error } = await sb.from('universities').insert({ name: $('#un1').value.trim() }); if (error) return alert(error.message); toast('Université ajoutée'); await refresh(); }
 async function toggleUniv(id, active) { await sb.from('universities').update({ active }).eq('id', id); await refresh(); }
 async function setMgr(uid) {
   const u = $('#mp-' + uid).value; if (!u) return alert('Choisissez la personne à nommer.');
   const { error } = await sb.rpc('admin_set_role', { p_user: u, p_role: 'manager', p_univ: uid });
-  if (error) return alert(/duplicate|unique/i.test(error.message) ? 'Cette université a déjà un manager.' : error.message);
+  if (error) return alert(/duplicate|unique/i.test(error.message) ? 'Cette zone a déjà un manager.' : error.message);
   toast('Manager nommé'); await refresh();
 }
 async function unsetMgr(id) { if (!confirm('Retirer le rôle de manager ?')) return; const { error } = await sb.rpc('admin_set_role', { p_user: id, p_role: 'ambassador', p_univ: null }); if (error) return alert(error.message); await refresh(); }
