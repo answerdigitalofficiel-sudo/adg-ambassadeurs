@@ -113,7 +113,7 @@ function tabsList() {
 }
 function renderNav() { const bm = $('#bmenu'); if (bm) { const c = unreadCount() + openTk; bm.innerHTML = '☰' + (c ? `<span class='bd'>${c}</span>` : ''); } if (document.getElementById('bdrop')) menu(true); const n = $('nav'); if (n) n.innerHTML = tabsList().map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="BU.go('${k}')">${l}</button>`).join(''); }
 function go(k) { const d = document.getElementById('bdrop'); if (d) d.remove(); tab = k; sub = null; render(); }
-const ADM = [['home', '📊 Stats'], ['sales', '🧾 Ventes'], ['ambs', '👥 Équipe'], ['univ', '🏫 Universités'], ['pay', '💰 Paie'], ['goals', '🎯 Objectifs'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['apps', '⚙️ Réglages'], ['journal', '📜 Journal']];
+const ADM = [['home', '📊 Stats'], ['sales', '🧾 Ventes'], ['ambs', '👥 Équipe'], ['univ', '🏫 Zones'], ['pay', '💰 Paie'], ['goals', '🎯 Objectifs'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['apps', '⚙️ Réglages'], ['journal', '📜 Journal']];
 function adm(k) { try { localStorage.setItem('adg-open-tab', k); } catch (e) { /* ignoré */ } location.href = '../'; }
 function menu(keep) {
   const old = document.getElementById('bdrop');
