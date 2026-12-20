@@ -120,7 +120,7 @@ function menu(keep) {
   if (old && !keep) { old.remove(); return; }
   if (old) old.remove();
   const d = document.createElement('div'); d.id = 'bdrop'; d.className = 'drop';
-  d.innerHTML = `<div class='dh'>ADG Bureau</div>${tabsList().map(([k, l]) => `<button class='${tab === k ? 'on' : ''}' data-k='${k}' onclick='BU.go(this.dataset.k)'>${l}</button>`).join('')}${adminProf ? `<div class='dh'>Administration</div>${ADM.map(([k, l]) => `<button data-k='${k}' onclick='BU.adm(this.dataset.k)'>${l}</button>`).join('')}` : ''}<div class='dh'></div><button onclick='BU.logout()'>⎋ Déconnexion</button>`;
+  d.innerHTML = `<div class='dh'>ADG Bureau</div>${tabsList().map(([k, l]) => `<button class='${tab === k ? 'on' : ''}' data-k='${k}' onclick='BU.go(this.dataset.k)'>${l}</button>`).join('')}${adminProf ? `<div class='dh'>Administration</div>${ADM.map(([k, l]) => `<button data-k='${k}' onclick='BU.adm(this.dataset.k)'>${l}</button>`).join('')}` : ''}<div class='dh'></div><button onclick='ADG_PUSH&&ADG_PUSH.open()'>🔔 Notifications · enregistrer ce téléphone</button><button onclick='BU.logout()'>⎋ Déconnexion</button>`;
   document.body.appendChild(d);
 }
 document.addEventListener('click', e => { const d = document.getElementById('bdrop'); if (d && !d.contains(e.target) && !(e.target.closest && e.target.closest('#bmenu'))) d.remove(); });
