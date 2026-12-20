@@ -10,7 +10,8 @@
   var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var get = function (k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   var set = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* facultatif */ } };
-  var supported = function () { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; };
+  var NAT = function () { return !!(window.AdgNative && window.AdgNative.isNative && window.AdgNative.isNative()); };
+  var supported = function () { return NAT() || ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window); };
   var client = function () { return typeof sb !== 'undefined' ? sb : null; };
   var user = function () { return typeof me !== 'undefined' && me && me.id ? me : null; };
 
@@ -65,7 +66,31 @@
     b.onclick = panel; document.body.appendChild(b);
   }
   function opts(list, cur) { return list.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + E(x[1]) + '</option>'; }).join(''); }
+  function nativePanel() {
+    var d = document.getElementById('adgPushP'); if (d) d.remove();
+    d = document.createElement('div'); d.id = 'adgPushP';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(7,20,42,.7);display:flex;align-items:flex-end;justify-content:center';
+    var row = function (cat, label) {
+      return '<div style="border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin:8px 0"><b style="font-size:14px">' + label + '</b><div style="font-size:13px;margin:4px 0 8px">Sonnerie : <b>' + E(AdgNative.ringtoneName(cat)) + '</b></div>' +
+        '<div style="display:flex;gap:6px"><button class="p" data-pick="' + cat + '" style="margin:0;flex:1">Choisir la sonnerie</button><button class="s" data-test="' + cat + '" style="margin:0">▶ Tester</button></div></div>';
+    };
+    d.innerHTML = '<div style="background:#fff;color:#0b1f3c;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px 22px;max-height:88vh;overflow:auto">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">🔔 Sonneries</b><button id="pk_x" style="border:0;background:none;font-size:22px">✕</button></div>' +
+      '<p style="font-size:13px;margin:8px 0;color:#475569">Choisissez la sonnerie de votre téléphone pour chaque type de notification. Elle sonne même écran éteint et application fermée, tant que vous êtes connecté.</p>' +
+      row('chat', '💬 Messages (discussions, groupes)') + row('notif', '🔔 Autres notifications (ventes, objectifs, Bureau…)') +
+      '<button id="pk_sys" class="s" style="margin:6px 0 0">Réglages de notification du téléphone</button></div>';
+    document.body.appendChild(d);
+    d.onclick = function (e) { if (e.target === d) d.remove(); };
+    d.querySelector('#pk_x').onclick = function () { d.remove(); };
+    d.querySelector('#pk_sys').onclick = function () { AdgNative.openSystemSettings(); };
+    Array.prototype.forEach.call(d.querySelectorAll('[data-pick]'), function (b) { b.onclick = function () { AdgNative.pickRingtone(b.getAttribute('data-pick')); }; });
+    Array.prototype.forEach.call(d.querySelectorAll('[data-test]'), function (b) { b.onclick = function () { AdgNative.test(b.getAttribute('data-test')); }; });
+  }
+  window.adgOnRingtone = function () { if (document.getElementById('adgPushP')) nativePanel(); };
+  window.adgOnToken = function (t) { var c = client(); if (t && c) c.rpc('fcm_save', { p_token: t }); };
+
   async function panel() {
+    if (NAT()) return nativePanel();
     var st = await state(), d = document.getElementById('adgPushP'); if (d) d.remove();
     d = document.createElement('div'); d.id = 'adgPushP';
     d.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(7,20,42,.7);display:flex;align-items:flex-end;justify-content:center';
@@ -96,7 +121,7 @@
   }
 
   /* ---- messages reçus pendant que l'application est ouverte ---- */
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
+  if (!NAT() && 'serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
     if (!e.data || e.data.type !== 'adg-push') return;
     tone(); vib();
     try { if (typeof toast === 'function') toast((e.data.d.title || 'ADG') + ' : ' + (e.data.d.body || '')); } catch (x) { /* ok */ }
@@ -108,6 +133,7 @@
     if (!u) { var b0 = document.getElementById('adgBell'); if (b0) b0.remove(); lastUid = null; return; }
     bell();
     if (lastUid === u.id) return; lastUid = u.id;
+    if (NAT()) { try { AdgNative.requestToken(); } catch (e) { /* ok */ } return; }
     state().then(function (s) {
       if (s === 'actif') subscribe().catch(function () { /* silencieux */ });
       else if (s === 'inactif' && Notification.permission === 'default' && !get('adg-push-asked', '')) { set('adg-push-asked', '1'); setTimeout(panel, 2500); }
