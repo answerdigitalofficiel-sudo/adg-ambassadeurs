@@ -108,5 +108,8 @@
     call: call, answer: answer, decline: decline, hang: function () { ended(); },
     mute: function () { S.muted = !S.muted; if (S.stream) S.stream.getAudioTracks().forEach(function (t) { t.enabled = !S.muted; }); }
   };
-  setInterval(poll, 5000);
+  setInterval(poll, 2500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  window.addEventListener('focus', poll);
+  setTimeout(poll, 800);
 })();
