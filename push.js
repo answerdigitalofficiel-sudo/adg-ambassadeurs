@@ -59,12 +59,7 @@
   }
 
   /* ---- interface ---- */
-  function bell() {
-    if (document.getElementById('adgBell')) return;
-    var b = document.createElement('button'); b.id = 'adgBell'; b.setAttribute('aria-label', 'Notifications'); b.textContent = '🔔';
-    b.style.cssText = 'position:fixed;left:10px;bottom:78px;z-index:60;width:44px;height:44px;border-radius:50%;border:1px solid #cbd5e1;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);font-size:20px;cursor:pointer;padding:0';
-    b.onclick = panel; document.body.appendChild(b);
-  }
+  function bell() { var o = document.getElementById('adgBell'); if (o) o.remove(); }
   function opts(list, cur) { return list.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + E(x[1]) + '</option>'; }).join(''); }
   function nativePanel() {
     var d = document.getElementById('adgPushP'); if (d) d.remove();
@@ -79,11 +74,12 @@
       '<p style="font-size:13px;margin:8px 0;color:#475569">Choisissez la sonnerie de votre téléphone pour chaque type de notification. Elle sonne même écran éteint et application fermée, tant que vous êtes connecté.</p>' +
       '<div id="pk_st" style="font-size:12px;margin:6px 0;color:#475569">' + E(tokState) + '</div>' +
       row('chat', '💬 Messages (discussions, groupes)') + row('notif', '🔔 Autres notifications (ventes, objectifs, Bureau…)') +
-      '<button id="pk_sys" class="s" style="margin:6px 0 0">Réglages de notification du téléphone</button></div>';
+      '<button id="pk_reg" class="p" style="margin:6px 0 0">📲 Enregistrer ce téléphone</button><button id="pk_sys" class="s" style="margin:6px 0 0">Réglages de notification du téléphone</button></div>';
     document.body.appendChild(d);
     d.onclick = function (e) { if (e.target === d) d.remove(); };
     try { AdgNative.requestToken(); } catch (e) { /* ok */ }
     d.querySelector('#pk_x').onclick = function () { d.remove(); };
+    d.querySelector('#pk_reg').onclick = function () { tokState = 'Enregistrement en cours…'; showTok(); try { AdgNative.requestToken(); } catch (e) { tokState = '⚠ ' + e; showTok(); } };
     d.querySelector('#pk_sys').onclick = function () { AdgNative.openSystemSettings(); };
     Array.prototype.forEach.call(d.querySelectorAll('[data-pick]'), function (b) { b.onclick = function () { AdgNative.pickRingtone(b.getAttribute('data-pick')); }; });
     Array.prototype.forEach.call(d.querySelectorAll('[data-test]'), function (b) { b.onclick = function () { AdgNative.test(b.getAttribute('data-test')); }; });
