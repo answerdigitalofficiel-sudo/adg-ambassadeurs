@@ -1,11 +1,12 @@
 /* ADG Bureau — onglet « Bureau » des managers (et des ambassadeurs qui ont reçu un message) :
    texte, images et vocaux (4 min max) avec le Bureau. Les preuves de paiement arrivent ici. */
 (function () {
-  var st = { list: [], cur: null, thread: [] }, ROLE = { ceo: 'CEO', assistant: 'Assistant de direction', dept_head: 'Responsable', dept_member: 'Membre' };
+  var st = { list: [], cur: null, thread: [], req: [] }, ROLE = { ceo: 'CEO', assistant: 'Assistant de direction', dept_head: 'Responsable', dept_member: 'Membre' };
   var $b = function () { return document.getElementById('bi'); };
   var T = function (d) { return new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
   var rec = null;
   function loadList() { return sb.rpc('bureau_inbox_contacts').then(function (r) { st.list = r.data || []; }); }
+  function loadReq() { return sb.rpc('my_bureau_requests').then(function (r) { st.req = r.data || []; }); }
   function loadThread() { if (!st.cur) return Promise.resolve(); return sb.rpc('bureau_inbox_thread', { p_member: st.cur }).then(function (r) { st.thread = r.data || []; }); }
   function sign() { var els = document.querySelectorAll('#bi [data-p]'); els.forEach(function (el) { sb.storage.from('bureau').createSignedUrl(el.getAttribute('data-p'), 900).then(function (r) { if (r.data) el.src = r.data.signedUrl; }); }); }
   function draw() {
@@ -21,11 +22,14 @@
         return '<div style="max-width:88%;padding:8px 10px;border-radius:12px;border:1px solid var(--bd);background:' + (m.from_bureau ? 'var(--bg)' : 'rgba(163,230,53,.18)') + ';align-self:' + (m.from_bureau ? 'flex-start' : 'flex-end') + '"><small class="mu">' + (m.from_bureau ? esc(cur.full_name) : 'Vous') + ' · ' + T(m.created_at) + '</small><br><span style="white-space:pre-line">' + esc(m.body) + '</span>' + media + '</div>';
       }).join('') || '<p class="mu">Aucun message. Écrivez le premier.</p>') + '</div><textarea id="biT" rows="2" placeholder="Écrire un message…" style="margin-top:8px"></textarea><div class="acts"><button class="p" style="width:auto" onclick="ADG_BI.send()">Envoyer</button><button class="s" onclick="document.getElementById(\'biF\').click()">📷 Image</button><button class="s" id="biR" onclick="ADG_BI.rec()">🎤 Vocal</button><button class="s" onclick="ADG_BI.call()">📞 Appeler</button><input id="biF" type="file" accept="image/*" style="display:none" onchange="ADG_BI.img(this)"></div>';
     }
-    b.innerHTML = '<h2>📨 Messages du Bureau</h2><p class="mu" style="margin:0 0 6px"><small>Vous pouvez écrire au département Commercial et répondre à toute personne du Bureau qui vous a écrit. Textes, images et vocaux (4 minutes maximum).</small></p>' + list + thread;
+    var rq = st.req.length ? '<h2>📋 Demandes du département Commercial</h2><p class="mu" style="margin:0 0 6px"><small>Le département Commercial vous demande des comptes. Répondez-lui ci-dessous ; il clôture la demande lorsqu\u2019il a sa réponse.</small></p>' + st.req.map(function (r) {
+      return '<div style="border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin:6px 0"><span class="tag ' + (r.status === 'open' ? 't-pending' : 't-validated') + '">' + (r.status === 'open' ? 'Ouverte' : 'Clôturée') + '</span> <small class="mu">' + esc(r.from_name || 'Commercial') + ' · ' + T(r.created_at) + '</small><br><span style="white-space:pre-line">' + esc(r.message) + '</span></div>';
+    }).join('') + '<hr style="border:0;border-top:1px solid var(--bd);margin:12px 0">' : '';
+    b.innerHTML = rq + '<h2>📨 Messages du Bureau</h2><p class="mu" style="margin:0 0 6px"><small>Vous pouvez écrire au département Commercial et répondre à toute personne du Bureau qui vous a écrit. Textes, images et vocaux (4 minutes maximum).</small></p>' + list + thread;
     var m = document.getElementById('biM'); if (m) m.scrollTop = m.scrollHeight;
     sign();
   }
-  function refresh() { return loadList().then(loadThread).then(draw); }
+  function refresh() { return Promise.all([loadList(), loadReq()]).then(loadThread).then(draw); }
   function upload(file, tag) {
     var ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
     var path = me.id + '/' + tag + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;

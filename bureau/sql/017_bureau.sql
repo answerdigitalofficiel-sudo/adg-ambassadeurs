@@ -184,7 +184,7 @@ begin
   if p_role = 'dept_head' and exists (select 1 from bureau_members where department_id = p_dept and bureau_role = 'dept_head' and status <> 'suspended') then raise exception 'Ce département a déjà un responsable'; end if;
   if length(trim(coalesce(p_name, ''))) < 2 then raise exception 'Le nom est obligatoire'; end if;
   insert into bureau_members(bureau_role, department_id, full_name, email, phone, address, status, invite_token, invite_expires_at, invited_by)
-  values (p_role, case when p_role in ('ceo','assistant') then null else p_dept end, trim(p_name), lower(trim(coalesce(p_email, ''))), trim(coalesce(p_phone, '')), trim(coalesce(p_address, '')), 'invited', tok, now() + interval '14 days', auth.uid());
+  values (p_role, case when p_role in ('ceo','assistant') then null else p_dept end, trim(p_name), lower(trim(coalesce(p_email, ''))), trim(coalesce(p_phone, '')), trim(coalesce(p_address, '')), 'invited', tok, now() + interval '3 days', auth.uid());
   return tok;
 end $$;
 
@@ -192,7 +192,7 @@ create or replace function public.bureau_regenerate_invite(p_member uuid) return
 declare tok text := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
 begin
   if not public.bureau_is_direction() then raise exception 'Interdit'; end if;
-  update bureau_members set invite_token = tok, invite_expires_at = now() + interval '14 days' where id = p_member and status = 'invited';
+  update bureau_members set invite_token = tok, invite_expires_at = now() + interval '3 days' where id = p_member and status = 'invited';
   if not found then raise exception 'Invitation introuvable'; end if;
   return tok;
 end $$;

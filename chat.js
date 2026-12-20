@@ -6,7 +6,7 @@
    ils transitent par le serveur seulement le temps d'être livrés (livrés à la connexion du destinataire), puis le fichier est effacé du serveur.
    Aucun numéro de téléphone n'est exposé : on voit le nom enregistré et le poste. */
 (function () {
-  const S = { key: '', dir: [], by: {}, msgs: [], local: [], lun: {}, reads: {}, univs: {}, chan: null, poll: null, open: false, view: 'list', cur: null, q: '', rec: null };
+  const S = { key: '', dir: [], by: {}, bp: {}, msgs: [], local: [], lun: {}, reads: {}, univs: {}, chan: null, poll: null, open: false, view: 'list', cur: null, q: '', rec: null };
   const urls = {};
   let busy = false, dbp = null, pulling = false;
   const $q = s => document.querySelector(s);
@@ -14,7 +14,7 @@
   const ME = () => { try { return me; } catch (e) { return null; } };
   const SB = () => { try { return sb; } catch (e) { return null; } };
   const eligible = m => !!m && m.active !== false && (m.role === 'admin' || m.role === 'manager' || (m.role === 'ambassador' && m.stage === 'active' && !!m.university_id));
-  const poste = p => p.role === 'admin' ? 'Administration' : p.role === 'manager' ? 'Manager' : p.is_chief ? 'Ambassadeur en chef' : 'Ambassadeur';
+  const poste = p => p.role === 'bureau' ? 'Bureau' : p.role === 'admin' ? 'Administration' : p.role === 'manager' ? 'Manager' : p.is_chief ? 'Ambassadeur en chef' : 'Ambassadeur';
   const keyOf = m => m.key ? m.key : (m.univ_id ? 'g:' + m.univ_id : 'u:' + (m.sender_id === ME().id ? m.recipient_id : m.sender_id));
   const hm = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const dk = d => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
@@ -102,7 +102,13 @@
   /* ---------- Données ---------- */
   async function loadDir() { const r = await SB().rpc('chat_directory'); S.dir = r.data || []; S.by = {}; S.dir.forEach(p => { S.by[p.id] = p; }); }
   async function loadUnivs() { const r = await SB().from('universities').select('id,name'); S.univs = {}; (r.data || []).forEach(u => { S.univs[u.id] = u.name; }); }
-  async function loadMsgs() { const r = await SB().from('chat_messages').select('*').order('created_at', { ascending: false }).limit(500); if (r.data) S.msgs = r.data.slice().reverse(); }
+  async function loadMsgs() {
+    const [r, b] = await Promise.all([SB().from('chat_messages').select('*').order('created_at', { ascending: false }).limit(500), SB().rpc('chat_bureau_posts')]);
+    if (!r.data) return;
+    /* messages du Bureau publiés dans le groupe de la zone : ils apparaissent comme des messages « Bureau » */
+    const bp = (b && b.data ? b.data : []).map(g => { S.bp['bureau:' + g.sender_id] = { id: 'bureau:' + g.sender_id, full_name: g.sender_name, role: 'bureau' }; return { id: g.id, sender_id: 'bureau:' + g.sender_id, recipient_id: null, univ_id: g.univ_id, kind: 'text', body: g.body, created_at: g.created_at }; });
+    S.msgs = r.data.concat(bp).sort((x, y) => new Date(x.created_at) - new Date(y.created_at));
+  }
   async function loadReads() { const r = await SB().from('chat_reads').select('*'); S.reads = {}; (r.data || []).forEach(x => { S.reads[x.conv_key] = x.last_read_at; }); }
   const lastRead = k => S.reads[k] ? new Date(S.reads[k]).getTime() : 0;
   const unreadOf = k => S.msgs.filter(m => keyOf(m) === k && m.sender_id !== ME().id && new Date(m.created_at).getTime() > lastRead(k)).length + (S.lun[k] || 0);
@@ -162,7 +168,7 @@
     renderComposer(); renderThread(true); markRead(key);
   }
   function bubble(x, grp) {
-    const mine = x.sender_id === ME().id, who = S.by[x.sender_id];
+    const mine = x.sender_id === ME().id, who = S.by[x.sender_id] || S.bp[x.sender_id];
     let c = '';
     if (x.kind === 'text') c = `<span class='chtx'>${E(x.body)}</span>`;
     else if (x.kind === 'image') c = `<img class='chimg' data-l='${E(x.id)}' data-act='zoom' alt='Photo'>`;
