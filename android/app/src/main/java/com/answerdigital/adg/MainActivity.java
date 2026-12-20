@@ -203,15 +203,19 @@ public class MainActivity extends Activity {
             try {
                 FirebaseMessaging.getInstance().getToken().addOnCompleteListener(t -> {
                     if (t.isSuccessful() && t.getResult() != null) {
-                        String tok = t.getResult().replace("'", "");
-                        js("window.adgOnToken&&window.adgOnToken('" + tok + "')");
+                        js("window.adgOnToken&&window.adgOnToken('" + t.getResult().replace("'", "") + "','')");
                     } else {
-                        js("window.adgOnToken&&window.adgOnToken('')");
+                        js("window.adgOnToken&&window.adgOnToken('','" + err(t.getException()) + "')");
                     }
                 });
-            } catch (Exception e) {
-                js("window.adgOnToken&&window.adgOnToken('')");
+            } catch (Throwable e) {
+                js("window.adgOnToken&&window.adgOnToken('','" + err(e) + "')");
             }
+        }
+
+        private String err(Throwable e) {
+            String m = e == null ? "echec" : String.valueOf(e.getMessage());
+            return m.replace("'", " ").replace("\\", " ").replace("\n", " ").replace("\r", " ");
         }
 
         @JavascriptInterface

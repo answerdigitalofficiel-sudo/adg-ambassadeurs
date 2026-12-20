@@ -77,17 +77,30 @@
     d.innerHTML = '<div style="background:#fff;color:#0b1f3c;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px 16px 22px;max-height:88vh;overflow:auto">' +
       '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">🔔 Sonneries</b><button id="pk_x" style="border:0;background:none;font-size:22px">✕</button></div>' +
       '<p style="font-size:13px;margin:8px 0;color:#475569">Choisissez la sonnerie de votre téléphone pour chaque type de notification. Elle sonne même écran éteint et application fermée, tant que vous êtes connecté.</p>' +
+      '<div id="pk_st" style="font-size:12px;margin:6px 0;color:#475569">' + E(tokState) + '</div>' +
       row('chat', '💬 Messages (discussions, groupes)') + row('notif', '🔔 Autres notifications (ventes, objectifs, Bureau…)') +
       '<button id="pk_sys" class="s" style="margin:6px 0 0">Réglages de notification du téléphone</button></div>';
     document.body.appendChild(d);
     d.onclick = function (e) { if (e.target === d) d.remove(); };
+    try { AdgNative.requestToken(); } catch (e) { /* ok */ }
     d.querySelector('#pk_x').onclick = function () { d.remove(); };
     d.querySelector('#pk_sys').onclick = function () { AdgNative.openSystemSettings(); };
     Array.prototype.forEach.call(d.querySelectorAll('[data-pick]'), function (b) { b.onclick = function () { AdgNative.pickRingtone(b.getAttribute('data-pick')); }; });
     Array.prototype.forEach.call(d.querySelectorAll('[data-test]'), function (b) { b.onclick = function () { AdgNative.test(b.getAttribute('data-test')); }; });
   }
   window.adgOnRingtone = function () { if (document.getElementById('adgPushP')) nativePanel(); };
-  window.adgOnToken = function (t) { var c = client(); if (t && c) c.rpc('fcm_save', { p_token: t }); };
+  var tokState = 'Enregistrement de cet appareil…';
+  function showTok() { var e = document.getElementById('pk_st'); if (e) e.textContent = tokState; }
+  function retryLater() { setTimeout(function () { lastUid = null; }, 20000); }
+  window.adgOnToken = function (t, err) {
+    var c = client();
+    if (!t) { tokState = '⚠ Firebase : ' + (err || 'jeton vide') + ' (nouvel essai dans 20 s)'; showTok(); retryLater(); return; }
+    if (!c) { tokState = '⚠ Pas de connexion au serveur'; showTok(); retryLater(); return; }
+    Promise.resolve(c.rpc('fcm_save', { p_token: t })).then(function (r) {
+      if (r && r.error) { tokState = '⚠ Serveur : ' + r.error.message; retryLater(); } else tokState = '✔ Appareil enregistré, les notifications arriveront ici';
+      showTok();
+    }, function (x) { tokState = '⚠ Serveur : ' + x; showTok(); retryLater(); });
+  };
 
   async function panel() {
     if (NAT()) return nativePanel();
