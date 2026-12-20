@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1f3c">
+<title>Télécharger l'application ADG — Answer Digital</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--nv:#0b1f3c;--ac:#a3e635;--tx:#0b1f3c;--bg:#f1f5f9;--card:#fff;--mu:#64748b}
+@media(prefers-color-scheme:dark){:root{--tx:#e5eaf3;--bg:#07142a;--card:#0e2145;--mu:#93a4c3}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--nv);color:#fff;text-align:center;padding:28px 16px 22px;border-bottom:4px solid var(--ac)}
+header img{width:92px;height:92px;border-radius:22px}header h1{margin:12px 0 2px;font-size:22px}header p{margin:0;color:#8aa0c0;font-size:13px;letter-spacing:2px;text-transform:uppercase}
+main{max-width:520px;margin:0 auto;padding:16px 16px 48px}
+.card{background:var(--card);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+h2{font-size:17px;margin:0 0 10px}ol{padding-left:20px;margin:8px 0}li{margin:6px 0;line-height:1.45}
+a.btn{display:block;text-align:center;background:var(--ac);color:var(--nv);font-weight:800;font-size:18px;padding:16px;border-radius:14px;text-decoration:none}
+small{color:var(--mu)}.hide{display:none}
+</style>
+</head>
+<body>
+<header><img src="icons/icon-512.png" alt="ADG"><h1>Application ADG</h1><p>by Answer Digital</p></header>
+<main>
+  <div class="card" id="android">
+    <h2>📱 Android</h2>
+    <a class="btn" id="dl" href="https://github.com/answerdigitalofficiel-sudo/adg-ambassadeurs/releases/download/android-latest/ADG.apk">⬇ Télécharger l'application</a>
+    <ol>
+      <li>Touchez le bouton, puis ouvrez le fichier <b>ADG.apk</b> téléchargé.</li>
+      <li>Si Android le demande, autorisez l'installation depuis ce navigateur (« Autoriser depuis cette source »).</li>
+      <li>Ouvrez l'application, connectez-vous et acceptez les notifications. Dans la cloche 🔔 vous choisissez la sonnerie.</li>
+    </ol>
+    <small>L'application est fournie directement par Answer Digital, pas par le Play Store : Android affiche un avertissement normal, vous pouvez continuer.</small>
+  </div>
+  <div class="card hide" id="ios">
+    <h2>🍎 iPhone</h2>
+    <ol><li>Ouvrez cette page dans <b>Safari</b>.</li><li>Touchez <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>.</li></ol>
+    <a class="btn" href="./">Ouvrir l'application web</a>
+  </div>
+  <div class="card">
+    <h2>💻 Sans installer</h2>
+    <p style="margin:0 0 10px">L'application fonctionne aussi dans le navigateur (Chrome, Edge, Safari).</p>
+    <a class="btn" style="background:transparent;border:2px solid var(--ac);color:var(--tx);font-size:16px" href="./">Ouvrir ADG dans le navigateur</a>
+  </div>
+</main>
+<script>
+(function(){var ua=navigator.userAgent||'';if(/iPhone|iPad|iPod/i.test(ua)){document.getElementById('ios').classList.remove('hide');document.getElementById('android').classList.add('hide');}})();
+</script>
+</body>
+</html>
