@@ -18,6 +18,7 @@
 
   /* ----- pastille ----- */
   function draw() {
+    return; /* pastille supprimée */
     ready(function () {
       if (ov) return;
       if (!bar) {
