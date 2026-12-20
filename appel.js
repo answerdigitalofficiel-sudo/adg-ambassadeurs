@@ -18,12 +18,12 @@
   }
   function ringStart() {
     try {
-      var C = window.AudioContext || window.webkitAudioContext; if (!C) return; S.ctx = new C();
+      var C = window.AudioContext || window.webkitAudioContext; if (!C) return; S.ctx = new C(); if (S.ctx.resume) S.ctx.resume();
       var beep = function () { var o = S.ctx.createOscillator(), g = S.ctx.createGain(); o.frequency.value = 440; g.gain.value = 0.08; o.connect(g); g.connect(S.ctx.destination); o.start(); setTimeout(function () { try { o.stop(); } catch (e) {} }, 400); };
       beep(); S.ring = setInterval(beep, 1500);
     } catch (e) { /* sonnerie facultative */ }
   }
-  function ringStop() { if (S.ring) clearInterval(S.ring); S.ring = null; try { if (S.ctx) S.ctx.close(); } catch (e) {} S.ctx = null; }
+  function ringStop() { try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {} if (S.ring) clearInterval(S.ring); S.ring = null; try { if (S.ctx) S.ctx.close(); } catch (e) {} S.ctx = null; }
   function ui(html) {
     var d = document.getElementById('adgCall');
     if (!d) { d = document.createElement('div'); d.id = 'adgCall'; d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(7,20,42,.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,sans-serif;text-align:center;padding:20px'; document.body.appendChild(d); }
@@ -70,7 +70,7 @@
         S.peer = new window.Peer(c.id + '-c', { config: { iceServers: ICE } });
         S.peer.on('call', function (mc) { mc.answer(S.stream); attach(mc, name); });
         S.peer.on('error', function () { if (S.id && !S.t0) ended('Appel impossible pour le moment.'); });
-        S.to = setTimeout(function () { if (S.id && !document.getElementById('adgRemote')) ended('Pas de réponse.'); }, 50000);
+        S.to = setTimeout(function () { if (S.id && !document.getElementById('adgRemote')) ended('Pas de réponse.'); }, 80000);
       });
     }).catch(function (e) { var m = (e && e.message) || 'Appel impossible.'; var id = S.id; cleanup(); if (id) client().rpc('call_end', { p_id: id }); alert(/Permission|NotAllowed|denied/i.test(m) ? 'Micro refusé : autorisez le micro pour appeler.' : m); });
   }
@@ -79,8 +79,8 @@
   function incoming(c) {
     if (S.busy || S.seen[c.id]) return; S.seen[c.id] = 1; S.busy = true; S.id = c.id;
     ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(c.caller_name) + '</div><div style="color:#a3e635">vous appelle…</div><div><button style="' + BTN + 'background:#16a34a;color:#fff" onclick="ADG_CALL.answer()">Répondre</button><button style="' + BTN + 'background:#dc2626;color:#fff" onclick="ADG_CALL.decline()">Refuser</button></div>');
-    ringStart(); S.callerName = c.caller_name;
-    S.to = setTimeout(function () { if (S.id === c.id && !S.t0) { cleanup(); } }, 55000);
+    ringStart(); S.callerName = c.caller_name; try { if (navigator.vibrate) navigator.vibrate([700, 400, 700, 400, 700, 400, 700, 400, 700]); } catch (e) {}
+    S.to = setTimeout(function () { if (S.id === c.id && !S.t0) { cleanup(); } }, 85000);
   }
   function answer() {
     var id = S.id; if (!id) return; ringStop(); clearTimeout(S.to);
@@ -100,7 +100,7 @@
   }
   function decline() { var id = S.id; cleanup(); if (id) client().rpc('call_decline', { p_id: id }); }
   function poll() {
-    if (S.busy || document.hidden || !myId() || !client()) return;
+    if (S.busy || !myId() || !client()) return;
     client().rpc('call_incoming').then(function (r) { if (!r.error && r.data && r.data.length) incoming(r.data[0]); });
   }
   window.ADG_CALL = {
@@ -111,5 +111,7 @@
   setInterval(poll, 2500);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
   window.addEventListener('focus', poll);
+  window.addEventListener('pageshow', poll);
+  document.addEventListener('resume', poll);
   setTimeout(poll, 800);
 })();
