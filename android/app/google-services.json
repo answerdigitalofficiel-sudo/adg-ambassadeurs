@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "881916306170",
+    "project_id": "answer-adg",
+    "storage_bucket": "answer-adg.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:881916306170:android:c47ee2027b96a77bde5f43",
+        "android_client_info": {
+          "package_name": "com.answerdigital.adg"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA_HLNtnOpVGFMsOkW0INGib_nOGZLWOG0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
