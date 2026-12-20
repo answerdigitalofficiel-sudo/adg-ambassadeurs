@@ -1,6 +1,6 @@
 /* ADG Ambassadeurs — fonctions ajoutées (chargé avant le script principal ; n'utilise D, me, sb… qu'au moment des appels).
    1) Le manager valide ses ambassadeurs ; l'administration voit leur nombre et leur identité enregistrée.
-   2) Remise et reprise entre managers (nomination possible depuis une autre université).
+   2) Remise et reprise entre managers (nomination possible depuis une autre zone).
    3) QR code et lien de partage de l'application.
    Nécessite la migration sql/010_manager_valide_remise_reprise.sql (sans elle, seules les nominations directes sont impossibles : le reste de l'application fonctionne comme avant). */
 
@@ -27,8 +27,8 @@ function univMgrHtml(u, mgr) {
     const due = r2(sum(unpaid((D.mled || []).filter(l => l.manager_id === hv.outgoing_id)), 'usd'));
     return h + `<div class='box'><small>🔁 Remise et reprise en cours</small><b>${esc(hv.outgoing_name)} → ${esc(hv.incoming_name)}</b><br><small>${hv.status === 'pending' ? 'En attente de la remise par le manager sortant' : 'Remise faite : en attente de la reprise par le successeur'}</small>${due > 0 ? `<br><small class='down'>⚠️ Gains non payés du manager sortant : ${usd(due)}. Payez-les (onglet 💰 Paie) avant la reprise.</small>` : ''}<div class='acts'><button class='ko' data-id='${hv.id}' onclick='cancelHandover(this.dataset.id)'>Annuler la remise</button></div></div>`;
   }
-  const opts = (D.ambs || []).filter(a => a.stage === 'active' && a.active && (!mgr || a.id !== mgr.id)).map(a => `<option value='${a.id}'>${esc(a.full_name)} — ${esc(((D.univ || []).find(x => x.id === a.university_id) || {}).name || 'sans université')}</option>`).join('');
-  return h + `<div style='display:flex;gap:6px'><select id='mp-${u.id}' style='margin:0'><option value=''>— Choisir la personne —</option>${opts}</select><button class='ok' data-id='${u.id}' data-m='${mgr ? 1 : 0}' onclick='startHandover(this.dataset.id, this.dataset.m == 1)'>${mgr ? 'Remplacer' : 'Nommer'}</button></div>${mgr ? `<p class='mu' style='margin:4px 0 0'><small>Un manager est déjà en poste : le remplacement se fait par remise et reprise entre les deux personnes. La personne peut venir d'une autre université.</small></p>` : ''}`;
+  const opts = (D.ambs || []).filter(a => a.stage === 'active' && a.active && (!mgr || a.id !== mgr.id)).map(a => `<option value='${a.id}'>${esc(a.full_name)} — ${esc(((D.univ || []).find(x => x.id === a.university_id) || {}).name || 'sans zone')}</option>`).join('');
+  return h + `<div style='display:flex;gap:6px'><select id='mp-${u.id}' style='margin:0'><option value=''>— Choisir la personne —</option>${opts}</select><button class='ok' data-id='${u.id}' data-m='${mgr ? 1 : 0}' onclick='startHandover(this.dataset.id, this.dataset.m == 1)'>${mgr ? 'Remplacer' : 'Nommer'}</button></div>${mgr ? `<p class='mu' style='margin:4px 0 0'><small>Un manager est déjà en poste : le remplacement se fait par remise et reprise entre les deux personnes. La personne peut venir d'une autre zone.</small></p>` : ''}`;
 }
 async function startHandover(uid, hasM) {
   const sel = $('#mp-' + uid), pid = sel && sel.value;
@@ -39,7 +39,7 @@ async function startHandover(uid, hasM) {
     : `Nommer ${p.full_name} manager de « ${un} » ? Il n'y a pas de manager : cette personne prend le relais tout de suite.`;
   if (!confirm(q)) return;
   const { data, error } = await sb.rpc('admin_start_handover', { p_univ: uid, p_user: pid });
-  if (error) return alert(/duplicate|unique/i.test(error.message) ? 'Une remise et reprise est déjà en cours pour cette université.' : error.message);
+  if (error) return alert(/duplicate|unique/i.test(error.message) ? 'Une remise et reprise est déjà en cours pour cette zone.' : error.message);
   toast(data === 'direct' ? 'Manager nommé : il prend le relais directement' : 'Remise et reprise lancée : les deux personnes sont prévenues');
   await refresh();
 }

@@ -72,3 +72,28 @@ self.addEventListener('fetch', e => {
   if (u.pathname.indexOf('/downloads/') === 0) return; // l'APK n'est pas mis en cache
   e.respondWith(networkFirst(req));
 });
+
+/* ---------- Notifications push (comme WhatsApp : écran éteint, application fermée) ---------- */
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'ADG', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil((async () => {
+    const cl = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = cl.find(c => c.visibilityState === 'visible');
+    if (open) { open.postMessage({ type: 'adg-push', d }); return; }
+    await self.registration.showNotification(d.title || 'ADG', {
+      body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+      tag: d.tag || 'adg', renotify: true, silent: false,
+      vibrate: Array.isArray(d.vibrate) ? d.vibrate : [200, 100, 200], data: { url: d.url || './' }
+    });
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil((async () => {
+    const cl = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of cl) { if ('focus' in c) { await c.focus(); return; } }
+    if (self.clients.openWindow) await self.clients.openWindow(url);
+  })());
+});
