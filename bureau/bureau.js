@@ -10,7 +10,7 @@ const fmtT = d => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '
 const fc = n => Math.round(+n || 0).toLocaleString('fr-FR') + ' FC';
 const wa = p => 'https://wa.me/' + String(p || '').replace(/\D/g, '');
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
-const ROLE = { ceo: 'CEO – Directeur général', assistant: 'Assistant de direction', dept_head: 'Responsable de département', dept_member: 'Membre d\u2019équipe' };
+const ROLE = { ceo: 'Président-fondateur AH', assistant: 'Assistant de direction', dept_head: 'Responsable de département', dept_member: 'Membre d\u2019équipe' };
 const KIND = { commercial: 'Commercial & Marketing', finance: 'Administratif & Financier', clientele: 'Clientèle & Assistance', autre: 'Autre' };
 const TKS = { open: 'Nouveau', answered: 'Répondu', contact_later: 'À recontacter', closed: 'Clos' };
 const LOGO = (s = 32) => `<svg width="${s}" height="${s}" viewBox="0 0 325 325" aria-label="Answer Digital">${[[2,0,'#a3e635'],[3,0,'#bef264'],[4,0,'#bef264'],[1,1,'#4ade80'],[2,1,'#a3e635'],[3,1,'#a3e635'],[4,1,'#bef264'],[1,2,'#4ade80'],[2,2,'#4ade80'],[3,2,'#a3e635'],[0,3,'#2dd4bf'],[1,3,'#2dd4bf'],[2,3,'#4ade80'],[0,4,'#22d3ee']].map(([c, r, f]) => `<rect x="${c * 67}" y="${r * 67}" width="58" height="58" rx="13" fill="${f}"/>`).join('')}</svg>`;
@@ -136,7 +136,7 @@ const deptName = id => (depts.find(d => d.id === id) || {}).name || '—';
 /* ================= ACCUEIL ================= */
 async function tHome() {
   const team = dir.filter(p => p.department_id && p.department_id === me.department_id);
-  let h = `<p class="hello">Bonjour ${esc(me.full_name.split(' ')[0])}</p><div class="grid"><div class="kpi"><small>Rôle</small><b style="font-size:16px">${esc(ROLE[me.bureau_role])}</b></div><div class="kpi"><small>Département</small><b style="font-size:16px">${esc(isDir() ? 'Direction ADG' : deptName(me.department_id))}</b></div><div class="kpi"><small>Messages non lus</small><b>${unreadCount()}</b></div></div>`;
+  let h = `<p class="hello">Bonjour ${esc(me.full_name.split(' ')[0])}</p><div class="grid"><div class="kpi"><small>Rôle</small><b style="font-size:16px">${esc(ROLE[me.bureau_role])}</b></div><div class="kpi"><small>${isDir() ? 'Direction générale ADG' : 'Département'}</small><b style="font-size:16px">${esc(isDir() ? 'Directeur général' : deptName(me.department_id))}</b></div><div class="kpi"><small>Messages non lus</small><b>${unreadCount()}</b></div></div>`;
   const sys = msgs.filter(m => m.is_system && !m.body.startsWith('🎟') && !m.body.startsWith('🌐')).slice(0, 3);
   if (sys.length) h += `<div class="card"><h2>📨 Message de la direction</h2>${sys.map(m => `<p style="white-space:pre-line;margin:0 0 10px">${esc(m.body)}</p>`).join('')}</div>`;
   if (!isDir()) h += `<div class="card"><h2>👥 Mon équipe (${team.length})</h2>${team.map(p => `<div class="row"><div><b>${esc(p.full_name)}</b> ${p.bureau_role === 'dept_head' ? '<span class="tag t-validated">Responsable</span>' : ''}<br><small>${esc(p.email)} · <a href="${wa(p.phone)}" target="_blank">${esc(p.phone)}</a></small></div>${p.id !== me.id ? `<button class="s" onclick="BU.openDm('${p.id}')">💬</button>` : ''}</div>`).join('')}</div>`;
@@ -162,7 +162,7 @@ async function tOrg() {
   <form onsubmit="BU.invite(event)"><select id="vR" onchange="document.getElementById('vDW').style.display=['ceo','assistant'].includes(this.value)?'none':''"><option value="dept_head">Responsable de département</option><option value="dept_member">Membre d\u2019équipe</option><option value="assistant">Assistant de direction</option><option value="ceo">CEO – Directeur général</option></select>
   <div id="vDW">${depts.length ? dsel : '<p class="err">Créez d\u2019abord un département.</p>'}</div>
   <input id="vN" placeholder="Nom complet *" required><input id="vE" type="email" placeholder="Email (si connu)"><input id="vP" type="tel" placeholder="Téléphone (si connu)"><input id="vA" placeholder="Adresse (si connue)"><button class="p">Générer le lien d\u2019invitation</button></form><div id="vOut"></div></div>
-  <div class="card"><h2>🏛 Direction ADG</h2>${ms.filter(m => m.bureau_role === 'ceo' || m.bureau_role === 'assistant').map(row).join('') || '<p class="mu">Personne.</p>'}</div>
+  <div class="card"><h2>🏛 Direction générale ADG</h2>${ms.filter(m => m.bureau_role === 'ceo' || m.bureau_role === 'assistant').map(row).join('') || '<p class="mu">Personne.</p>'}</div>
   ${depts.map(d => `<div class="card"><h2>${esc(d.name)} <small class="mu">${esc(KIND[d.kind])}</small></h2>${ms.filter(m => m.department_id === d.id).sort((a, b) => (a.bureau_role === 'dept_head' ? 0 : 1) - (b.bureau_role === 'dept_head' ? 0 : 1)).map(row).join('') || '<p class="mu">Aucun membre pour le moment.</p>'}</div>`).join('')}`;
 }
 async function addDept(e) { e.preventDefault(); act(async () => { await rpc('bureau_create_department', { p_name: $('#dN').value, p_kind: $('#dK').value }); await loadBase(); render(); }, 'Département créé'); }

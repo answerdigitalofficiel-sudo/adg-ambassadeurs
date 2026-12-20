@@ -82,13 +82,15 @@ async function takeHandover(id) {
 }
 
 /* ---------- QR code et lien de partage de l'application ---------- */
-function appLink() { return location.origin + (location.pathname.endsWith('index.html') ? location.pathname.slice(0, -10) : location.pathname); }
+/* Page de téléchargement de l'application (Android : APK ; iPhone : ajout à l'écran d'accueil). Mettre ici l'adresse définitive, par ex. celle de answerhouse.net, quand elle existe. */
+const DL_URL = 'https://adg-ambassadeurs.vercel.app/telecharger.html';
+function appLink() { return DL_URL; }
 function openShare() {
   closeShare();
   const url = appLink(); let qr = '';
   try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = q.createImgTag(8, 3, 'QR code'); } catch (e) { qr = ''; }
   const m = document.createElement('div'); m.className = 'modal'; m.id = 'shm';
-  m.innerHTML = `<div style='text-align:center'><h2>📲 Partager l'application</h2><p class='mu' style='margin:0 0 8px'>Scannez ce QR code ou envoyez le lien : la personne ouvre l'application directement, puis touche « Installer ».</p><div class='qr'>${qr || `<p class='mu'>QR code indisponible (connexion ?) : utilisez le lien ci-dessous.</p>`}</div><div class='box' style='word-break:break-all;margin-top:10px'><small>Lien de l'application</small><b style='font-size:14px'>${esc(url)}</b></div><div class='acts' style='justify-content:center'><button class='p' style='width:auto' onclick='copyAppLink()'>Copier le lien</button><button class='s' onclick='shareAppLink()'>Partager…</button></div><button class='s' style='width:100%;margin-top:10px' onclick='closeShare()'>Fermer</button></div>`;
+  m.innerHTML = `<div style='text-align:center'><h2>📲 Partager l'application</h2><p class='mu' style='margin:0 0 8px'>Scannez ce QR code ou envoyez le lien : la personne arrive sur la page de téléchargement (Android : bouton pour télécharger et installer l'application ; iPhone : ajout à l'écran d'accueil).</p><div class='qr'>${qr || `<p class='mu'>QR code indisponible (connexion ?) : utilisez le lien ci-dessous.</p>`}</div><div class='box' style='word-break:break-all;margin-top:10px'><small>Lien de téléchargement</small><b style='font-size:14px'>${esc(url)}</b></div><div class='acts' style='justify-content:center'><button class='p' style='width:auto' onclick='copyAppLink()'>Copier le lien</button><button class='s' onclick='shareAppLink()'>Partager…</button></div><button class='s' style='width:100%;margin-top:10px' onclick='closeShare()'>Fermer</button></div>`;
   document.body.appendChild(m);
 }
 function closeShare() { const m = $('#shm'); if (m) m.remove(); }

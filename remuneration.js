@@ -129,7 +129,7 @@
     const totals = `<div class='card'><h2>📊 Cycles de rémunération</h2><span class='lb'>Cycle affiché (chaque personne a le sien)</span><select id=pm-m onchange=payMonth()><option value=0 ${(C.back || 0) === 0 ? 'selected' : ''}>Cycle en cours</option><option value=1 ${C.back === 1 ? 'selected' : ''}>Cycle précédent</option><option value=2 ${C.back === 2 ? 'selected' : ''}>Il y a 2 cycles</option></select>
       <div style='margin-top:8px'>Salaires dûs : <b>${fc(tot.sal)}</b> · PDT décidées : <b>${fc(tot.pdt)}</b> · PRC décidées : <b>${fc(tot.prc)}</b></div><small class='mu'>Argent généré (ventes validées des personnes comptées) : ${fc(tot.rev)} · réabonnements : ${tot.ren}</small>${a.err ? `<p style='color:#c0392b'>${esc(a.err)}</p>` : ''}</div>`;
     const settings = `<div class='card' oninput=payDirty() onchange=payDirty()><h2>⚙️ Montants de base</h2>
-      <div class='grid'><div><span class='lb'>Manager (FC / mois)</span><input id=ps-mf type=number value='${s.manager_full || 1610000}'></div><div><span class='lb'>Manager, 1er mois de stage</span><input id=ps-ms type=number value='${s.manager_stage || 1150000}'></div></div>
+      <div class='grid'><div><span class='lb'>Manager (FC / mois)</span><input id=ps-mf type=number value='${s.manager_full || 1610000}'></div><div><span class='lb'>Manager, 1er mois de stage</span><input id=ps-ms type=number value='${s.manager_stage || 1000000}'></div></div>
       <div class='grid'><div><span class='lb'>Ambassadeur (FC / mois)</span><input id=ps-af type=number value='${s.ambassador_full || 600000}'></div></div>
       <button class=s onclick=paySaveSettings()>Enregistrer les montants</button></div>`;
     return control + totals + rows.map(personCard).join('') + settings;

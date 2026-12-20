@@ -66,12 +66,16 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 4px;t
   .modal>div{max-width:560px}.auth{max-width:460px}
 }
 @media(min-width:1700px){main{grid-template-columns:repeat(auto-fit,minmax(520px,1fr))}}
+#adgBell{left:auto!important;right:12px!important;bottom:78px!important}
+@media(min-width:1024px){#adgBell{bottom:24px!important}}
 </style>
 </head>
 <body>
 <div id="splash">ADG BUREAU</div>
 <div id="app"></div>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('../sw.js').catch(function(){});}</script>
 <script src="../appel.js?v=1"></script>
+<script src="../push.js?v=2"></script>
 <script src="bureau.js?v=3"></script>
 </body>
 </html>

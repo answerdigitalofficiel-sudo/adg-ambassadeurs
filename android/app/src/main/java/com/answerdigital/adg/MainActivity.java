@@ -116,7 +116,12 @@ public class MainActivity extends Activity {
     private String targetUrl(Intent i) {
         String u = i == null ? null : i.getStringExtra("url");
         if (u != null && u.startsWith("https://")) return u;
-        return HOME;
+        return isBureau(i) ? HOME + "bureau/" : HOME;
+    }
+
+    /** Deuxième icône « ADG Direction » : ouvre l'espace Bureau (direction, départements). */
+    private boolean isBureau(Intent i) {
+        return i != null && i.getComponent() != null && i.getComponent().getClassName().endsWith("BureauAlias");
     }
 
     private boolean has(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
@@ -127,6 +132,7 @@ public class MainActivity extends Activity {
         setIntent(i);
         String u = i.getStringExtra("url");
         if (u != null && u.startsWith("https://")) web.loadUrl(u);
+        else if (isBureau(i)) web.loadUrl(HOME + "bureau/");
     }
 
     @Override

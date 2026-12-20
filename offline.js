@@ -22,12 +22,12 @@
       if (ov) return;
       if (!bar) {
         bar = document.createElement('div');
-        bar.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:99997;border-radius:20px;padding:5px 14px;color:#fff;font:600 12px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.3);max-width:92vw;text-align:center';
+        bar.style.cssText = 'position:fixed;top:3px;right:3px;z-index:99997;border-radius:10px;padding:1px 6px;color:#fff;font:700 10px/1.5 system-ui,sans-serif;opacity:.85;pointer-events:none;white-space:nowrap';
         bar.onclick = function () { if (mode === 'back') location.reload(); };
         document.body.appendChild(bar);
       }
-      if (mode === 'back') { bar.style.background = '#15803d'; bar.style.pointerEvents = 'auto'; bar.style.cursor = 'pointer'; bar.textContent = '✅ Connexion revenue · toucher pour actualiser'; }
-      else { bar.style.background = '#c0392b'; bar.style.pointerEvents = 'none'; bar.textContent = '📴 Hors connexion' + (staleAt ? ' · données du ' + fmt(staleAt) : ''); }
+      if (mode === 'back') { bar.style.background = '#15803d'; bar.style.pointerEvents = 'auto'; bar.style.cursor = 'pointer'; bar.textContent = '↻ en ligne'; bar.title = 'Connexion revenue : toucher pour actualiser'; }
+      else { bar.style.background = '#c0392b'; bar.style.pointerEvents = 'none'; bar.textContent = '📴 off'; bar.title = 'Hors connexion' + (staleAt ? ' · données du ' + fmt(staleAt) : ''); }
     });
   }
   function hide() { mode = ''; staleAt = 0; if (bar) { bar.remove(); bar = null; } }
