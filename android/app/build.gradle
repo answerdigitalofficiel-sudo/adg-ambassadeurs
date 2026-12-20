@@ -36,6 +36,14 @@ android {
     }
 }
 
+// Logo de l'application web (icons/icon-512.png) copié dans les ressources au moment de la compilation.
+tasks.register('adgIcon', Copy) {
+    from(rootProject.file('../icons/icon-512.png')) { rename { 'ic_adg.png' } }
+    into("$buildDir/generated/adgres/drawable-xxxhdpi")
+}
+android.sourceSets.main.res.srcDir("$buildDir/generated/adgres")
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'adgIcon' }
+
 dependencies {
     implementation platform('com.google.firebase:firebase-bom:33.1.2')
     implementation 'com.google.firebase:firebase-messaging'
