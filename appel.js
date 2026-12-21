@@ -118,7 +118,7 @@
     var d = document.getElementById('adgCallHist'); if (d) d.remove();
     d = document.createElement('div'); d.id = 'adgCallHist';
     d.style.cssText = 'position:fixed;inset:0;z-index:100002;background:rgba(7,20,42,.75);display:flex;align-items:flex-end;justify-content:center;font-family:system-ui,sans-serif';
-    d.innerHTML = '<div style="background:#fff;color:#0b1f3c;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px;max-height:85vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">📞 Historique de mes appels</b><button id="chx" style="border:0!important;background:none!important;font-size:22px;color:#0b1f3c!important;width:auto;margin:0;padding:0 6px">✕</button></div><div style="font-size:12px;color:#64748b;margin:4px 0 10px">🔒 Privé : seuls vos propres appels sont affichés. Les conversations ne sont jamais enregistrées.</div><div id="chl" style="font-size:14px">Chargement…</div></div>';
+    d.innerHTML = '<div style="background:#fff;color:#0b1f3c;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px;max-height:85vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">📞 Historique de mes appels</b><button id="chx" style="border:0!important;background:none!important;font-size:22px;color:#0b1f3c!important;width:auto;margin:0;padding:0 6px">✕</button></div><div style="font-size:12px;color:#64748b;margin:4px 0 10px">🔒 Privé : seuls vos propres appels sont affichés. Touchez un appel pour rappeler. Les conversations ne sont jamais enregistrées.</div><div id="chl" style="font-size:14px">Chargement…</div></div>';
     document.body.appendChild(d);
     d.onclick = function (e) { if (e.target === d) d.remove(); };
     d.querySelector('#chx').onclick = function () { d.remove(); };
@@ -132,8 +132,13 @@
       box.innerHTML = rows.map(function (c) {
         var out = c.direction === 'out', bad = c.status === 'missed' || c.status === 'declined' || c.status === 'ringing';
         var dur = c.duration_sec > 0 ? ' · ' + Math.floor(c.duration_sec / 60) + ' min ' + (c.duration_sec % 60) + ' s' : '';
-        return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e2e8f0"><div style="font-size:20px">' + (out ? '↗️' : (bad ? '🔴' : '↙️')) + '</div><div style="flex:1;min-width:0"><b>' + E(c.other_name) + '</b><div style="font-size:12px;color:' + (bad && !out ? '#b91c1c' : '#64748b') + '">' + (out ? 'Appel sortant' : 'Appel entrant') + ' · ' + (L[c.status] || E(c.status)) + dur + '</div></div><div style="font-size:12px;color:#64748b;white-space:nowrap">' + fmt(c.started_at) + '</div></div>';
+        var can = c.other_member || c.other_profile;
+        return '<div class="chrow" data-m="' + E(c.other_member || '') + '" data-p="' + E(c.other_profile || '') + '" data-n="' + E(c.other_name) + '" style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e2e8f0;' + (can ? 'cursor:pointer' : '') + '"><div style="font-size:20px">' + (out ? '↗️' : (bad ? '🔴' : '↙️')) + '</div><div style="flex:1;min-width:0"><b>' + E(c.other_name) + '</b><div style="font-size:12px;color:' + (bad && !out ? '#b91c1c' : '#64748b') + '">' + (out ? 'Appel sortant' : 'Appel entrant') + ' · ' + (L[c.status] || E(c.status)) + dur + '</div></div><div style="text-align:right;white-space:nowrap"><div style="font-size:12px;color:#64748b">' + fmt(c.started_at) + '</div>' + (can ? '<div style="font-size:12px;font-weight:700;color:#16a34a">📞 Rappeler</div>' : '') + '</div></div>';
       }).join('');
+      Array.prototype.forEach.call(box.querySelectorAll('.chrow'), function (row) {
+        var m = row.getAttribute('data-m'), p = row.getAttribute('data-p'); if (!m && !p) return;
+        row.onclick = function () { d.remove(); call(m ? { member: m, label: row.getAttribute('data-n') } : { profile: p, label: row.getAttribute('data-n') }); };
+      });
     });
   }
   window.ADG_CALL = {
