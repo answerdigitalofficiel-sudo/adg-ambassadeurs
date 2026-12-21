@@ -10,6 +10,8 @@
   var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var client = function () { return S.sb || (typeof sb !== 'undefined' ? sb : null); };
   var myId = function () { return S.uid || (typeof me !== 'undefined' && me ? me.id : null); };
+  /* Ouverture depuis la notification native d'appel : ?answer=<id> répond tout de suite, ?decline=<id> refuse. */
+  var AUTO = (function () { try { var p = new URLSearchParams(location.search), o = { answer: p.get('answer'), decline: p.get('decline') }; if (o.answer || o.decline) history.replaceState(null, '', location.pathname); return o; } catch (e) { return {}; } })();
   function lib() {
     return new Promise(function (ok, ko) {
       if (window.Peer) return ok();
@@ -101,7 +103,13 @@
   function decline() { var id = S.id; cleanup(); if (id) client().rpc('call_decline', { p_id: id }); }
   function poll() {
     if (S.busy || !myId() || !client()) return;
-    client().rpc('call_incoming').then(function (r) { if (!r.error && r.data && r.data.length) incoming(r.data[0]); });
+    client().rpc('call_incoming').then(function (r) {
+      if (r.error) return;
+      var list = r.data || [];
+      if (AUTO.decline) { var di = AUTO.decline; AUTO.decline = null; if (list.some(function (x) { return x.id === di; })) { S.seen[di] = 1; client().rpc('call_decline', { p_id: di }); } try { if (window.AdgNative && AdgNative.toBack) AdgNative.toBack(); } catch (e) {} return; }
+      if (AUTO.answer) { var ai = AUTO.answer; AUTO.answer = null; var hit = list.filter(function (x) { return x.id === ai; })[0]; if (hit) { incoming(hit); answer(); return; } }
+      if (list.length) incoming(list[0]);
+    });
   }
   window.ADG_CALL = {
     init: function (c, u) { S.sb = c; S.uid = u; },
