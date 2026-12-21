@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     static final String HOME = "https://adg-ambassadeurs.vercel.app/";
     static final int REQ_PERMS = 7, REQ_FILE = 8, REQ_RING_CHAT = 101, REQ_RING_NOTIF = 102;
 
+    static boolean foreground = false;
     private WebView web;
     private ValueCallback<Uri[]> fileCb;
     private Uri cameraUri;
@@ -171,6 +172,10 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() { super.onResume(); foreground = true; }
+
+    @Override protected void onPause() { foreground = false; super.onPause(); }
+
     @Override
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
@@ -181,6 +186,8 @@ public class MainActivity extends Activity {
     /** Fonctions natives accessibles depuis le site (window.AdgNative). */
     private class Bridge {
         @JavascriptInterface public boolean isNative() { return true; }
+
+        @JavascriptInterface public void toBack() { runOnUiThread(() -> moveTaskToBack(true)); }
 
         @JavascriptInterface public String ringtoneName(String cat) { return Notifs.ringtoneName(MainActivity.this, Notifs.cat(cat)); }
 
