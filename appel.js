@@ -31,7 +31,7 @@
     if (!d) { d = document.createElement('div'); d.id = 'adgCall'; d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(7,20,42,.96);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,sans-serif;text-align:center;padding:20px'; document.body.appendChild(d); }
     d.innerHTML = html; return d;
   }
-  var BTN = 'border:0;border-radius:50px;padding:14px 26px;font-size:16px;font-weight:700;cursor:pointer;width:auto;margin:0 6px';
+  var BTN = 'border:0!important;border-radius:50px;padding:18px 30px;font-size:18px;font-weight:800;cursor:pointer;width:auto;min-width:130px;margin:6px;';
   function cleanup() {
     clearInterval(S.tm); clearTimeout(S.to); ringStop();
     try { if (S.peer) S.peer.destroy(); } catch (e) {} S.peer = null;
@@ -44,7 +44,7 @@
     ringStop(); S.t0 = Date.now(); clearTimeout(S.to);
     var draw = function () {
       var s = Math.round((Date.now() - S.t0) / 1000), t = Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
-      ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(name) + '</div><div style="color:#a3e635">En communication · ' + t + '</div><div style="font-size:12px;opacity:.7">Appel audio privé, non enregistré</div><div><button style="' + BTN + 'background:#334155;color:#fff" onclick="ADG_CALL.mute()">' + (S.muted ? '🔇 Micro coupé' : '🎤 Couper le micro') + '</button><button style="' + BTN + 'background:#dc2626;color:#fff" onclick="ADG_CALL.hang()">Raccrocher</button></div>');
+      ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(name) + '</div><div style="color:#a3e635">En communication · ' + t + '</div><div style="font-size:12px;opacity:.7">Appel audio privé, non enregistré</div><div><button style="' + BTN + 'background:#334155!important;color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.4)" onclick="ADG_CALL.mute()">' + (S.muted ? '🔇 Micro coupé' : '🎤 Couper le micro') + '</button><button style="' + BTN + 'background:#dc2626!important;color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.4)" onclick="ADG_CALL.hang()">Raccrocher</button></div>');
       var a = document.getElementById('adgRemote'); if (!a) { a = document.createElement('audio'); a.id = 'adgRemote'; a.autoplay = true; document.getElementById('adgCall').appendChild(a); if (S.remote) a.srcObject = S.remote; }
     };
     draw(); S.tm = setInterval(function () { if (document.getElementById('adgCall')) { var keep = document.getElementById('adgRemote'); var s = Math.round((Date.now() - S.t0) / 1000); var el = document.getElementById('adgCall').children[2]; if (el) el.textContent = 'En communication · ' + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); } }, 1000);
@@ -66,7 +66,7 @@
     }).then(function (r) {
       if (r.error) throw r.error;
       var c = r.data, name = c.name || o.label || ''; S.id = c.id;
-      ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(name) + '</div><div style="color:#a3e635">Appel en cours… ça sonne</div><div><button style="' + BTN + 'background:#dc2626;color:#fff" onclick="ADG_CALL.hang()">Annuler</button></div>');
+      ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(name) + '</div><div style="color:#a3e635">Appel en cours… ça sonne</div><div><button style="' + BTN + 'background:#dc2626!important;color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.4)" onclick="ADG_CALL.hang()">Annuler</button></div>');
       ringStart();
       return lib().then(function () {
         S.peer = new window.Peer(c.id + '-c', { config: { iceServers: ICE } });
@@ -80,7 +80,7 @@
   /* ---- Recevoir ---- */
   function incoming(c) {
     if (S.busy || S.seen[c.id]) return; S.seen[c.id] = 1; S.busy = true; S.id = c.id;
-    ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(c.caller_name) + '</div><div style="color:#a3e635">vous appelle…</div><div><button style="' + BTN + 'background:#16a34a;color:#fff" onclick="ADG_CALL.answer()">Répondre</button><button style="' + BTN + 'background:#dc2626;color:#fff" onclick="ADG_CALL.decline()">Refuser</button></div>');
+    ui('<div style="font-size:46px">📞</div><div style="font-size:22px;font-weight:700">' + E(c.caller_name) + '</div><div style="color:#a3e635">vous appelle…</div><div><button style="' + BTN + 'background:#16a34a!important;color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.4)" onclick="ADG_CALL.answer()">Répondre</button><button style="' + BTN + 'background:#dc2626!important;color:#fff!important;box-shadow:0 2px 10px rgba(0,0,0,.4)" onclick="ADG_CALL.decline()">Refuser</button></div>');
     ringStart(); S.callerName = c.caller_name; try { if (navigator.vibrate) navigator.vibrate([700, 400, 700, 400, 700, 400, 700, 400, 700]); } catch (e) {}
     S.to = setTimeout(function () { if (S.id === c.id && !S.t0) { cleanup(); } }, 85000);
   }
@@ -111,9 +111,34 @@
       if (list.length) incoming(list[0]);
     });
   }
+
+  /* ---- Historique privé : chacun ne voit que ses propres appels ---- */
+  function history() {
+    if (!client()) return;
+    var d = document.getElementById('adgCallHist'); if (d) d.remove();
+    d = document.createElement('div'); d.id = 'adgCallHist';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100002;background:rgba(7,20,42,.75);display:flex;align-items:flex-end;justify-content:center;font-family:system-ui,sans-serif';
+    d.innerHTML = '<div style="background:#fff;color:#0b1f3c;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px;max-height:85vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">📞 Historique de mes appels</b><button id="chx" style="border:0!important;background:none!important;font-size:22px;color:#0b1f3c!important;width:auto;margin:0;padding:0 6px">✕</button></div><div style="font-size:12px;color:#64748b;margin:4px 0 10px">🔒 Privé : seuls vos propres appels sont affichés. Les conversations ne sont jamais enregistrées.</div><div id="chl" style="font-size:14px">Chargement…</div></div>';
+    document.body.appendChild(d);
+    d.onclick = function (e) { if (e.target === d) d.remove(); };
+    d.querySelector('#chx').onclick = function () { d.remove(); };
+    var L = { ended: 'Terminé', missed: 'Manqué', declined: 'Refusé', ringing: 'Sans réponse', active: 'En cours' };
+    var fmt = function (t) { try { var x = new Date(t); return x.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: 'Africa/Kinshasa' }) + ' ' + x.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kinshasa' }); } catch (e) { return ''; } };
+    client().rpc('call_history', { p_limit: 80 }).then(function (r) {
+      var box = d.querySelector('#chl');
+      if (r.error) { box.textContent = 'Impossible de charger l\u2019historique.'; return; }
+      var rows = r.data || [];
+      if (!rows.length) { box.textContent = 'Aucun appel pour le moment.'; return; }
+      box.innerHTML = rows.map(function (c) {
+        var out = c.direction === 'out', bad = c.status === 'missed' || c.status === 'declined' || c.status === 'ringing';
+        var dur = c.duration_sec > 0 ? ' · ' + Math.floor(c.duration_sec / 60) + ' min ' + (c.duration_sec % 60) + ' s' : '';
+        return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e2e8f0"><div style="font-size:20px">' + (out ? '↗️' : (bad ? '🔴' : '↙️')) + '</div><div style="flex:1;min-width:0"><b>' + E(c.other_name) + '</b><div style="font-size:12px;color:' + (bad && !out ? '#b91c1c' : '#64748b') + '">' + (out ? 'Appel sortant' : 'Appel entrant') + ' · ' + (L[c.status] || E(c.status)) + dur + '</div></div><div style="font-size:12px;color:#64748b;white-space:nowrap">' + fmt(c.started_at) + '</div></div>';
+      }).join('');
+    });
+  }
   window.ADG_CALL = {
     init: function (c, u) { S.sb = c; S.uid = u; },
-    call: call, answer: answer, decline: decline, hang: function () { ended(); },
+    call: call, history: history, answer: answer, decline: decline, hang: function () { ended(); },
     mute: function () { S.muted = !S.muted; if (S.stream) S.stream.getAudioTracks().forEach(function (t) { t.enabled = !S.muted; }); }
   };
   setInterval(poll, 2500);
