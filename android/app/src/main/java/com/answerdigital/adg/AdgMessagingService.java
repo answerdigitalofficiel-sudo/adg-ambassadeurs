@@ -11,7 +11,14 @@ public class AdgMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(RemoteMessage m) {
         Map<String, String> d = m.getData();
         if (d == null || d.isEmpty()) return;
-        Notifs.show(this, d.get("title"), d.get("body"), d.get("tag"), Notifs.cat(d.get("cat")), d.get("url"));
+        String tag = d.get("tag");
+        if (tag != null && tag.startsWith("b-callend-")) { CallNotif.cancel(this, tag.substring("b-callend-".length())); return; }
+        if (tag != null && tag.startsWith("b-call-")) {
+            if (MainActivity.foreground) return; /* l'application ouverte affiche déjà l'écran d'appel */
+            CallNotif.show(this, d.get("title"), tag.substring("b-call-".length()), d.get("url"));
+            return;
+        }
+        Notifs.show(this, d.get("title"), d.get("body"), tag, Notifs.cat(d.get("cat")), d.get("url"));
     }
 
     @Override
