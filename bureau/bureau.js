@@ -19,6 +19,7 @@ const LOGO = (s = 32) => `<svg width="${s}" height="${s}" viewBox="0 0 325 325" 
 
 let ext = [], targets = [], grants = [], adminProf = false, openTk = 0;
 let me = null, depts = [], dir = [], settings = { pay_enabled: false }, tab = 'home', sub = null, conv = null, msgs = [], reads = {}, chan = null, pollT = null, flt = {};
+window.BU_ME = () => me && Object.assign({ department: (depts.find(d => d.id === me.department_id) || {}).name, role_label: ROLE[me.bureau_role] }, me);
 const isDir = () => me && (me.bureau_role === 'ceo' || me.bureau_role === 'assistant');
 const myDept = () => depts.find(d => d.id === me.department_id);
 const myKind = () => (myDept() || {}).kind;
