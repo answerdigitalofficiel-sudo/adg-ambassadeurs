@@ -82,8 +82,8 @@ async function takeHandover(id) {
 }
 
 /* ---------- QR code et lien de partage de l'application ---------- */
-/* Page de téléchargement de l'application (Android : APK ; iPhone : ajout à l'écran d'accueil). Mettre ici l'adresse définitive, par ex. celle de answerhouse.net, quand elle existe. */
-const DL_URL = 'https://adg-ambassadeurs.vercel.app/telecharger.html';
+/* Page de téléchargement de l'application (Android : APK ; iPhone : ajout à l'écran d'accueil), ouverte par le QR code et le lien de partage. */
+const DL_URL = 'https://www.answerhouse.net/adg';
 function appLink() { return DL_URL; }
 function openShare() {
   closeShare();
