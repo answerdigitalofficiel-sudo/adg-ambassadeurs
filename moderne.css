@@ -1,0 +1,59 @@
+/* moderne.css — habillage plus moderne et chaleureux. Couleurs, arrondis, ombres et retours au toucher uniquement :
+   aucune disposition n'est modifiée. Pour revenir à l'ancien style : retirer la balise <link>. */
+:root{--bg:#f7f5f1;--card:#fff;--mu:#66738a;--bd:#ebe6dd;--sh:0 1px 2px rgba(11,31,60,.05),0 8px 24px rgba(11,31,60,.07)}
+@media(prefers-color-scheme:dark){:root{--bg:#081326;--card:#102447;--bd:#1f3a68;--sh:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.28)}}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;-webkit-tap-highlight-color:transparent}
+
+header{background:linear-gradient(120deg,#0b1f3c 0%,#123361 100%);border-bottom:0;box-shadow:0 2px 0 var(--ac),0 6px 18px rgba(11,31,60,.18)}
+header button{border-radius:12px}
+.hello{font-size:22px;letter-spacing:-.3px}
+h2{letter-spacing:-.2px}
+.sec{font-weight:700;letter-spacing:1.2px;font-size:12px}
+
+.card,.kpi{border-radius:18px;box-shadow:var(--sh)}
+.card{padding:16px}
+.kpi{padding:14px;background:linear-gradient(160deg,var(--card) 55%,rgba(163,230,53,.12))}
+.kpi b{font-size:26px;letter-spacing:-.5px}
+.box{border-radius:14px}
+.row{padding:12px 0}
+
+input,select,textarea{border-radius:14px;padding:12px 13px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:#84cc16;box-shadow:0 0 0 3px rgba(163,230,53,.28)}
+button{font-family:inherit;transition:transform .12s,filter .12s,background-color .15s}
+button:not(:disabled):active{transform:scale(.97);filter:brightness(.95)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+button.p{border-radius:999px;padding:13px 18px;background:linear-gradient(135deg,#bef264,#a3e635);box-shadow:0 4px 14px rgba(132,204,22,.32)}
+button.s,.btn{border-radius:999px;padding:7px 13px;background:var(--card)}
+button.ok,button.ko{border-radius:999px;padding:8px 14px;font-weight:600}
+summary{cursor:pointer}
+
+.tag{font-weight:600;padding:3px 10px}
+.bd{font-weight:700}
+table th{font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+
+nav{box-shadow:0 -4px 18px rgba(11,31,60,.08)}
+.modal{background:rgba(8,19,38,.62);animation:adg-fade .18s ease-out}
+.modal>div{border-radius:24px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.toast{border-radius:16px;animation:adg-fade .2s ease-out}
+.auth .card{padding:20px}
+.authbrand{border-radius:24px;background:linear-gradient(150deg,#0b1f3c,#153a6b);box-shadow:var(--sh)}
+.msg{border-radius:18px 18px 18px 6px}.msg.mine{border-radius:18px 18px 6px 18px}
+.drop{border-radius:18px}
+@keyframes adg-fade{from{opacity:0}}
+
+/* Accueil en tuiles (téléphone) : une couleur douce par rubrique */
+body #mk .mk-band{background:linear-gradient(150deg,#0b1f3c,#153a6b);border-radius:0 0 28px 28px}
+body #mk input{border-radius:999px}
+body #mk .mk-card,body #mk .mk-who,body #mkMe .mk-card{border-radius:22px;box-shadow:var(--sh)}
+body #mk .mk-who b::before{content:"Bonjour, ";font-weight:500}
+body #mk h3{display:flex;align-items:center;gap:8px}
+body #mk h3::before{content:"";width:4px;height:16px;border-radius:4px;background:rgb(var(--tone,132,204,22))}
+body #mk .mk-card:nth-of-type(5n+2){--tone:14,165,233}
+body #mk .mk-card:nth-of-type(5n+3){--tone:245,158,11}
+body #mk .mk-card:nth-of-type(5n+4){--tone:244,114,82}
+body #mk .mk-card:nth-of-type(5n){--tone:139,92,246}
+body #mk .mk-i{border-radius:20px;background:rgba(var(--tone,132,204,22),.16)}
+body #mk .mk-t:active .mk-i{background:rgba(var(--tone,132,204,22),.38)}
+body #mkBack,body #mkMe .mk-out{border-radius:999px;box-shadow:var(--sh)}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
