@@ -84,8 +84,9 @@
       return;
     }
     if (!PJ.length || document.getElementById('pj')) return;
-    var anchor = document.getElementById('un') || document.getElementById('ph'); if (!anchor) return;
-    var sel = document.createElement('select'); sel.id = 'pj'; sel.required = true;
+    var anchor = document.getElementById('unw') || document.getElementById('rr') || document.getElementById('un') || document.getElementById('ph'); if (!anchor) return;
+    var fm = anchor.closest ? anchor.closest('form') : null; if (fm) fm.noValidate = true; /* le WebView de l'APK n'affiche pas les bulles du navigateur : on affiche nos propres messages */
+    var sel = document.createElement('select'); sel.id = 'pj'; sel.required = false; /* obligatoire seulement pour un ambassadeur, vérifié dans signupCheck */
     sel.innerHTML = '<option value="">— Projet pour lequel vous êtes engagé —</option>' + PJ.map(function (p) { return '<option value="' + E(p.slug) + '">' + E(p.name) + '</option>'; }).join('');
     anchor.insertAdjacentElement('afterend', sel);
     if (typeof AUTH_IDS !== 'undefined' && AUTH_IDS.indexOf('pj') < 0) AUTH_IDS.push('pj');
@@ -96,12 +97,25 @@
     window.showAuth = function () { var r = S0.apply(this, arguments); try { decorateSignup(); } catch (e) { } return r; };
   }
   try {
+    var signupCheck = function () {
+      try {
+        var g = function (i) { var e = document.getElementById(i); return e ? e.value : null; };
+        if (g('fn') === null) return '';
+        if (!String(g('fn')).trim() || !String(g('ph')).trim()) return 'Renseignez votre nom complet et votre téléphone.';
+        if (!String(g('em') || '').trim()) return 'Renseignez votre adresse e-mail.';
+        if (String(g('pw') || '').length < 6) return 'Le mot de passe doit contenir au moins 6 caractères.';
+        if (g('rr') !== 'manager' && PJ && PJ.length && !g('pj')) return 'Choisissez le projet pour lequel vous êtes engagé.';
+      } catch (e) { }
+      return '';
+    };
     var su = sb.auth.signUp.bind(sb.auth);
     sb.auth.signUp = function (cred) {
       try {
         var el = document.getElementById('pj');
         if (el && el.value) { cred.options = cred.options || {}; cred.options.data = Object.assign({}, cred.options.data, { project_slug: el.value }); }
       } catch (e) { }
+      var bad = signupCheck();
+      if (bad) return Promise.resolve({ data: { user: null, session: null }, error: { message: bad } });
       return su(cred);
     };
   } catch (e) { }
