@@ -139,31 +139,15 @@
       '<hr style="border:0;border-top:1px solid var(--bd);margin:14px 0">' +
       '<button class="p" id="onbAll">📣 Envoyer à tous les nouveaux membres</button>' +
       '<label class="chk" style="margin-top:8px"><input type="checkbox" id="onbR"> Renvoyer aussi à ceux qui l\'ont déjà reçu</label></div>';
-    (d.projects || []).forEach(function (p, i) {
-      h += '<div class="card" data-slug="' + E(p.slug) + '"><h2>📲 Installation — ' + E(p.name) + '</h2>' +
-        '<p class="mu" style="font-size:13px;margin:0 0 8px">Envoyé juste après le message de bienvenue, <b>seulement si un lien est renseigné</b>. Mot remplacé : <b>{lien}</b>, <b>{prenom}</b>.</p>' +
-        '<span class="lb">Lien de l\'application (https://…)</span><input class="onbU" type="url" placeholder="https://…">' +
-        '<span class="lb">Message</span><textarea class="onbI" rows="12"></textarea>' +
-        '<button class="p onbPS">Enregistrer</button></div>';
-    });
     host.innerHTML = h;
     document.getElementById('onbW').value = d.welcome || '';
-    var cards = host.querySelectorAll('[data-slug]');
-    (d.projects || []).forEach(function (p, i) {
-      cards[i].querySelector('.onbU').value = p.app_url || '';
-      cards[i].querySelector('.onbI').value = p.install_body || '';
-      cards[i].querySelector('.onbPS').onclick = async function () {
-        var x = await sb.rpc('admin_project_save', { p_slug: p.slug, p_url: cards[i].querySelector('.onbU').value, p_install: cards[i].querySelector('.onbI').value });
-        if (x.error) return alert(x.error.message); toast('Enregistré');
-      };
-    });
     document.getElementById('onbSave').onclick = async function () {
       var x = await sb.rpc('admin_onboarding_save', { p_welcome: document.getElementById('onbW').value, p_auto: document.getElementById('onbA').checked });
       if (x.error) return alert(x.error.message); toast('Message enregistré');
     };
     document.getElementById('onbAll').onclick = async function () {
       var re = document.getElementById('onbR').checked;
-      if (!confirm('Envoyer le message de bienvenue (et le message d\'installation si le lien est renseigné) à tous les nouveaux membres' + (re ? ', y compris à ceux qui l\'ont déjà reçu' : ' qui ne l\'ont pas encore reçu') + ' ?\n\nLes membres déjà en place ne sont pas concernés.')) return;
+      if (!confirm('Envoyer le message de bienvenue à tous les nouveaux membres' + (re ? ', y compris à ceux qui l\'ont déjà reçu' : ' qui ne l\'ont pas encore reçu') + ' ?\n\nLes membres déjà en place ne sont pas concernés.')) return;
       // enregistre d'abord le texte affiché pour que « tous » reçoivent bien la dernière version
       var s = await sb.rpc('admin_onboarding_save', { p_welcome: document.getElementById('onbW').value, p_auto: document.getElementById('onbA').checked });
       if (s.error) return alert(s.error.message);
