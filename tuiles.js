@@ -53,7 +53,7 @@
   var P = 'Performance', E = 'Équipe & terrain', C = 'Coaching & messages', R = 'Recrutement', G = 'Gestion';
   var K = {
     home: ['Statistiques', 'stats', P], goals: ['Objectifs', 'target', P], sales: ['Ventes', 'receipt', P],
-    clients: ['Mes clients', 'users', P], pay: ['Salaire', 'wallet', P], remu: ['Rémunération', 'money', P],
+    clients: ['Mes clients', 'users', P], carnet: ['Carnet de prospects', 'book', P], pay: ['Salaire', 'wallet', P], remu: ['Rémunération', 'money', P],
     ambs: ['Équipe', 'users', E], team: ['Mon équipe', 'users', E], univ: ['Zones', 'school', E],
     terrain: ['Terrain', 'pin', E], field: ['Terrain', 'pin', E], pistes: ['Pistes', 'pin', E], add: ['Ajouter un client', 'addUser', E],
     coach: ['Coach', 'coach', C], bur: ['Bureau', 'inbox', C], grp: ['Message groupé', 'mega', C],
