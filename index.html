@@ -494,8 +494,9 @@ function renderAdmin() {
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.adminHtml();
   if (tab === 'remu' && window.ADG_PAY) body = ADG_PAY.adminHtml();
   if (tab === 'terrain' && window.ADG_FIELD) body = ADG_FIELD.adminHtml();
+  if (tab === 'mrep' && window.ADG_DAY) body = ADG_DAY.adminHtml();
   $('#app').innerHTML = shell('Admin — Ambassadeurs', body,
-    `<nav>${[['home', '📊 Stats'], ['coach', '🧠 Coach'], ['remu', '💰 Rémunération'], ['terrain', '📍 Terrain'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Zones'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['journal', '📜 Journal'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '📊 Stats'], ['coach', '🧠 Coach'], ['remu', '💰 Rémunération'], ['terrain', '📍 Terrain'], ['mrep', '📑 Rapports'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Zones'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['journal', '📜 Journal'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
   if (tab === 'journal' && window.ADG_JR) ADG_JR.mount();
   if (tab === 'rec' && window.ADG_RT) ADG_RT.adminMount();
   if (tab === 'cand' && window.ADG_RC) ADG_RC.adminMount();
@@ -730,8 +731,9 @@ function renderMgr() {
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.userHtml();
   if (tab === 'pay' && window.ADG_PAY) body = ADG_PAY.userHtml();
   if (tab === 'field' && window.ADG_FIELD) body = ADG_FIELD.mgrHtml();
+  if (tab === 'day' && window.ADG_DAY) body = ADG_DAY.html();
   $('#app').innerHTML = shell('Manager — ' + esc(D.zones.length > 2 ? D.zones.length + ' zones' : (D.univ?.name || 'Zone')), body,
-    `<nav>${[['home', '🏠 Accueil'], ['team', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['sales', '🧾 Ventes'], ['goals', '🎯 Objectifs'], ['field', '📍 Terrain'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['bur', '📨 Bureau']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderMgr()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '🏠 Accueil'], ['day', '🗓️ Ma journée'], ['team', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['sales', '🧾 Ventes'], ['goals', '🎯 Objectifs'], ['field', '📍 Terrain'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['bur', '📨 Bureau']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderMgr()">${l}</button>`).join('')}</nav>`);
   if (tab === 'goals') drawTeamGoals(D.team);
   if (tab === 'home' && F.mzq) filterRows(F.mzq, '#myz');
 }
@@ -938,6 +940,7 @@ boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.class
 <script src="remuneration.js?v=2"></script>
 <script src="terrain.js?v=6"></script>
 <script src="carnet.js?v=1"></script>
-<script src="tuiles.js?v=3"></script>
+<script src="journee.js?v=1"></script>
+<script src="tuiles.js?v=4"></script>
 </body>
 </html>
