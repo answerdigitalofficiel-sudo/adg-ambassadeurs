@@ -351,8 +351,9 @@ function renderAmb() {
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.userHtml();
   if (tab === 'pay' && window.ADG_PAY) body = ADG_PAY.userHtml();
   if (tab === 'pistes' && window.ADG_FIELD) body = ADG_FIELD.ambHtml();
+  if (tab === 'carnet' && window.ADG_CARNET) body = ADG_CARNET.html();
   $('#app').innerHTML = shell('Bonjour ' + esc(firstName(me.full_name)), body,
-    `<nav>${[['home', '🏠 Accueil'], ['clients', '👥 Clients'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['pistes', '📍 Pistes']].concat(window.ADG_BI && ADG_BI.has ? [['bur', '📨 Bureau']] : []).map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAmb()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '🏠 Accueil'], ['clients', '👥 Clients'], ['carnet', '📒 Carnet'], ['goals', '🎯 Objectifs'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['pistes', '📍 Pistes']].concat(window.ADG_BI && ADG_BI.has ? [['bur', '📨 Bureau']] : []).map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAmb()">${l}</button>`).join('')}</nav>`);
   if (tab === 'goals') { drawMyGoals(); if (me.is_chief && D.team) drawTeamGoals(D.team); }
 }
 
@@ -936,6 +937,7 @@ boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.class
 <script src="coach.js?v=3"></script>
 <script src="remuneration.js?v=2"></script>
 <script src="terrain.js?v=6"></script>
-<script src="tuiles.js?v=2"></script>
+<script src="carnet.js?v=1"></script>
+<script src="tuiles.js?v=3"></script>
 </body>
 </html>
