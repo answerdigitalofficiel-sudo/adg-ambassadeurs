@@ -1,5 +1,5 @@
 /* reunion.js — ADG : salle de réunion (appel audio de groupe), enregistrement côté administration,
-   transcription par téléphone et procès-verbal. Seule l'administration lance une réunion ; les archives (PV) sont lisibles par tous.
+   transcription par téléphone et procès-verbal. Seule la direction ADG lance une réunion ; les archives (PV) sont lisibles par tous.
    Appel : WebRTC via PeerJS (gratuit). Chargé en dernier dans index.html. */
 (function () {
   'use strict';
@@ -13,7 +13,7 @@
   var isAdmin = function () { try { return me && me.role === 'admin'; } catch (e) { return false; } };
   var allowed = function () { try { return !!(me && me.active && (me.role === 'admin' || me.role === 'manager' || (me.role === 'ambassador' && me.stage === 'active'))); } catch (e) { return false; } };
   var pidOf = function (mid, uid) { return 'adg' + String(mid).replace(/-/g, '') + String(uid).replace(/-/g, ''); };
-  var rl = function (r) { return r === 'admin' ? 'Administration' : r === 'manager' ? 'Manager' : 'Ambassadeur'; };
+  var rl = function (r) { return r === 'admin' ? 'La direction ADG' : r === 'manager' ? 'Manager' : 'Ambassadeur'; };
   var say = function (m) { try { toast(m); } catch (e) { alert(m); } };
 
   /* ---------- bouton flottant ---------- */
@@ -61,7 +61,7 @@
     var lv = await sb.from('meetings').select('id,title,agenda,created_at,record_on').eq('status', 'live').order('created_at', { ascending: false });
     var ar = await sb.from('meetings').select('id,title,created_at,ended_at').eq('status', 'ended').order('created_at', { ascending: false }).limit(30);
     S.liveCount = (lv.data || []).length; setFab();
-    var h = '<h2>🎥 Salle de réunion</h2><p class="mu" style="font-size:13px">Réunions fermées : seule l’administration en lance une et choisit les participants. Les archives (procès-verbaux) sont consultables par tous.</p>';
+    var h = '<h2>🎥 Salle de réunion</h2><p class="mu" style="font-size:13px">Réunions fermées : seule la direction ADG en lance une et choisit les participants. Les archives (procès-verbaux) sont consultables par tous.</p>';
     if (isAdmin()) h += '<button class="p" onclick="rmLaunchForm()">➕ Lancer une réunion</button>';
     h += '<div class="sec">En cours</div>';
     h += (lv.data || []).map(function (m) {
