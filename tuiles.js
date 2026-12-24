@@ -54,7 +54,7 @@
   var K = {
     home: ['Statistiques', 'stats', P], goals: ['Objectifs', 'target', P], sales: ['Ventes', 'receipt', P],
     clients: ['Mes clients', 'users', P], carnet: ['Carnet de prospects', 'book', P], pay: ['Salaire', 'wallet', P], remu: ['Rémunération', 'money', P],
-    ambs: ['Équipe', 'users', E], team: ['Mon équipe', 'users', E], univ: ['Zones', 'school', E],
+    ambs: ['Équipe', 'users', E], team: ['Mon équipe', 'users', E], univ: ['Zones', 'school', E], pause: ['Pause des accès', 'gear', G],
     terrain: ['Terrain', 'pin', E], day: ['Ma journée', 'list', E], mrep: ['Rapports', 'list', E], field: ['Terrain', 'pin', E], pistes: ['Pistes', 'pin', E], add: ['Ajouter un client', 'addUser', E],
     coach: ['Coach', 'coach', C], bur: ['Bureau', 'inbox', C], grp: ['Message groupé', 'mega', C],
     msg: ['Messagerie', 'chat', C], onb: ['Messages d’accueil', 'mail', C],
