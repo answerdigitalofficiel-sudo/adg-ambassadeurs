@@ -59,6 +59,29 @@ async function removeZone(mid, uid) {
   await setZones(mid, zonesOf(m).filter(z => z !== uid));
 }
 
+/* ---------- Administration : changer un ambassadeur de zone ---------- */
+function ambZoneCard() {
+  const list = [...(D.ambs || [])].sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+  if (!list.length) return '';
+  if (F.azq) queueMicrotask(() => filterRows(F.azq, '#azl'));
+  return `<div class='sec'>Zones des ambassadeurs (${list.length})</div><div class='card' id='azl'>${zoneSearch('#azl', 'Rechercher un ambassadeur ou une zone…', F.azq, 'F.azq=this.value;')}${list.map(a => { const z = zoneName(a.university_id) || 'Sans zone'; return `<div class='row' data-q='${esc(normTxt(a.full_name + ' ' + z))}'><div><b>${esc(a.full_name)}</b><br><small>${esc(z)}</small></div><div class='acts'><button class='s' data-id='${a.id}' onclick='pickAmbZone(this.dataset.id)'>🔁 Changer de zone</button></div></div>`; }).join('')}<p class='mu noq' style='display:none'>Aucun résultat.</p></div>`;
+}
+function pickAmbZone(id) {
+  const a = (D.ambs || []).find(x => x.id === id); if (!a) return;
+  const opt = (v, label, q) => `<label data-q='${esc(q)}'><span style='display:flex;gap:10px;align-items:center;padding:7px 0'><input type='radio' name='az' value='${v}' style='width:auto;margin:0;flex:none' ${v === (a.university_id || '') ? 'checked' : ''}><span>${label}</span></span></label>`;
+  const rows = (D.univ || []).filter(u => u.active || u.id === a.university_id).map(u => { const h = holderOfUniv(u.id); return opt(u.id, esc(u.name) + (h ? ` <small class='mu'>· ${esc(h.full_name)}</small>` : ''), normTxt(u.name)); }).join('');
+  openModal(`<h2>🔁 Zone de ${esc(a.full_name)}</h2>${zoneSearch('#azm', 'Rechercher une zone…')}<div id='azm' style='max-height:45vh;overflow:auto'>${rows}${opt('', 'Aucune zone', normTxt('Aucune zone'))}${noZoneFound}</div><button class='p' data-id='${id}' onclick='saveAmbZone(this.dataset.id)'>Enregistrer</button><button class='s' style='width:100%;margin-top:8px' onclick='closeModal()'>Annuler</button>`);
+}
+async function saveAmbZone(id) {
+  const a = (D.ambs || []).find(x => x.id === id), sel = document.querySelector('#azm input[name=az]:checked');
+  if (!a || !sel) return alert('Choisissez une zone.');
+  const v = sel.value; if (v === (a.university_id || '')) return closeModal();
+  if (!confirm(`Déplacer ${a.full_name} vers « ${v ? zoneName(v) : 'aucune zone'} » ?`)) return;
+  const { error } = await sb.rpc('admin_set_university', { p_user: id, p_univ: v || null });
+  if (error) return alert(error.message);
+  closeModal(); toast('Zone de l’ambassadeur mise à jour'); await refresh();
+}
+
 /* ---------- Administration : nommer un manager (direct s'il n'y en a pas, sinon remise et reprise) ---------- */
 function univMgrHtml(u, mgr) {
   const hv = (D.hand || []).find(x => x.university_id === u.id);
