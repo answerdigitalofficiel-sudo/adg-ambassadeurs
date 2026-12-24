@@ -1,5 +1,5 @@
 /* ADG — Suivi terrain des managers : pointage avec selfie en direct (sans GPS), contrôles aléatoires, contacts qualifiés,
-   pistes confiées aux ambassadeurs, accompagnements confirmés par les ambassadeurs, tableau de contrôle de l'administration. */
+   pistes confiées aux ambassadeurs, accompagnements confirmés par les ambassadeurs, tableau de contrôle de la direction ADG. */
 (function () {
   'use strict';
   const C = { m: null, mAt: 0, mBusy: false, a: null, aAt: 0, aBusy: false, ad: null, adAt: 0, adBusy: false, day: null, dirty: false };
@@ -49,7 +49,7 @@
     return new Promise((resolve, reject) => {
       const w = document.createElement('div');
       w.style.cssText = 'position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:14px';
-      w.innerHTML = `<div style='background:var(--card,#fff);color:var(--tx,#111);border-radius:14px;padding:14px;width:100%;max-width:420px'><h2 style='margin:0 0 8px'>${title}</h2><p style='margin:0 0 8px'>📍 Pour ouvrir le selfie, vous devez d’abord accepter d’envoyer votre position. Elle sera transmise à l’administration avec votre photo.</p><p data-m style='margin:6px 0'></p><div class='acts'><button class=p data-a=ok>📍 Accepter et partager ma position</button><button class=s data-a=no>Annuler</button></div></div>`;
+      w.innerHTML = `<div style='background:var(--card,#fff);color:var(--tx,#111);border-radius:14px;padding:14px;width:100%;max-width:420px'><h2 style='margin:0 0 8px'>${title}</h2><p style='margin:0 0 8px'>📍 Pour ouvrir le selfie, vous devez d’abord accepter d’envoyer votre position. Elle sera transmise à la direction ADG avec votre photo.</p><p data-m style='margin:6px 0'></p><div class='acts'><button class=p data-a=ok>📍 Accepter et partager ma position</button><button class=s data-a=no>Annuler</button></div></div>`;
       document.body.appendChild(w);
       const msg = w.querySelector('[data-m]'), ok = w.querySelector('[data-a=ok]');
       const close = () => w.remove();
@@ -180,7 +180,7 @@
     toast('Piste mise à jour'); loadA();
   };
 
-  /* ---------- Administration : tableau de contrôle du terrain ---------- */
+  /* ---------- La direction ADG : tableau de contrôle du terrain ---------- */
   async function loadAd() {
     if (C.adBusy) return; C.adBusy = true; if (!C.day) C.day = todayK();
     try {
