@@ -65,7 +65,7 @@
     };
   }
 
-  /* Administration : fixer le target du mois */
+  /* La direction ADG : fixer le target du mois */
   if (typeof loadAdmin === 'function') {
     const _lad = loadAdmin;
     window.loadAdmin = async function () {
