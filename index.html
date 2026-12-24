@@ -18,8 +18,8 @@
 <script src="offline-data.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="features.js?v=3"></script>
-<script src="chat.js?v=2"></script>
+<script src="features.js?v=4"></script>
+<script src="chat.js?v=3"></script>
 <script src="recrutement.js"></script>
 <script src="candidatures.js"></script>
 <script src="groupe.js"></script>
@@ -180,7 +180,7 @@ function showAuth(err = '') {
   ${authMode === 'signup' ? '<input id="fn" placeholder="Nom complet" required><input id="ph" placeholder="Téléphone (ex: +243...)" required><select id="rr" onchange="rrChange()"><option value="ambassador">Je m’inscris comme ambassadeur</option><option value="manager">Je m’inscris comme manager</option></select><div id="unw">' + (univs.length ? '<select id="un" required><option value="">— Votre zone —</option>' + univs.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('') + '</select>' : '<p class="mu" style="font-size:13px">Chargement des zones… (si la liste reste vide, vérifiez votre connexion)</p>') + '</div>' : ''}
   <input id="em" type="email" placeholder="Email" required>${pwField('pw', 'Mot de passe (6+ caractères)')}
   <p class="err">${esc(err)}</p><button class="p">${authMode === 'login' ? 'Se connecter' : 'Créer mon compte'}</button></form>
-  ${authMode === 'signup' ? '<p class="mu" style="font-size:13px;margin:10px 0 0">Ambassadeur : votre inscription est validée par le manager de votre zone, puis votre dossier par l’administration. Manager : l’administration valide votre inscription puis vous affecte une zone.</p>' : ''}</div><div style="text-align:center;margin:10px 0 0"><button class="s" onclick="openShare()">📲 Partager l'application (QR code)</button></div>${sig()}</div>`;
+  ${authMode === 'signup' ? '<p class="mu" style="font-size:13px;margin:10px 0 0">Ambassadeur : votre inscription est validée par le manager de votre zone, puis votre dossier par la direction ADG. Manager : la direction ADG valide votre inscription puis vous affecte une zone.</p>' : ''}</div><div style="text-align:center;margin:10px 0 0"><button class="s" onclick="openShare()">📲 Partager l'application (QR code)</button></div>${sig()}</div>`;
   authRestore();
 }
 /* Brouillon du formulaire d'inscription : les champs tapés (hors mot de passe) survivent à un rechargement ou à un réaffichage */
@@ -227,7 +227,7 @@ async function boot() {
 
 /* ---------- Zone obligatoire : écran bloquant pour tout ambassadeur qui n'en a pas ---------- */
 function mgrPendingScreen() {
-  $('#app').innerHTML = shell('Bienvenue ' + esc(firstName(me.full_name)), `<div class="card"><h2>⏳ Inscription de manager reçue</h2><p>Merci ${esc(firstName(me.full_name))} ! L’administration examine votre inscription. Une fois validée, elle vous affectera une zone. Cet écran s’actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`);
+  $('#app').innerHTML = shell('Bienvenue ' + esc(firstName(me.full_name)), `<div class="card"><h2>⏳ Inscription de manager reçue</h2><p>Merci ${esc(firstName(me.full_name))} ! La direction ADG examine votre inscription. Une fois validée, elle vous affectera une zone. Cet écran s’actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`);
 }
 async function univGate() {
   const { data } = await sb.rpc('list_universities');
@@ -236,13 +236,13 @@ async function univGate() {
     <p>Pour continuer, vous devez indiquer la zone dont vous faites partie. Vos ventes seront rattachées au manager de cette zone.</p>
     ${list.length ? `<select id="gu"><option value="">— Votre zone —</option>${list.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>
     <p class="err" id="gue"></p><button class="p" onclick="saveUniv()">Confirmer ma zone</button>
-    <p class="mu" style="font-size:13px">Ce choix est définitif : seule l'administration pourra le modifier.</p>`
-    : `<p class="err">Aucune zone n'est disponible pour le moment. Contactez l'administration.</p><button class="s" onclick="boot()">Réessayer</button>`}</div>`);
+    <p class="mu" style="font-size:13px">Ce choix est définitif : seule la direction ADG pourra le modifier.</p>`
+    : `<p class="err">Aucune zone n'est disponible pour le moment. Contactez la direction ADG.</p><button class="s" onclick="boot()">Réessayer</button>`}</div>`);
 }
 async function saveUniv() {
   const sel = $('#gu'), er = $('#gue'); er.textContent = '';
   if (!sel.value) { er.textContent = 'Choisissez votre zone.'; return; }
-  if (!confirm('Confirmer « ' + sel.selectedOptions[0].text + ' » ? Ce choix est définitif : seule l\'administration pourra le modifier.')) return;
+  if (!confirm('Confirmer « ' + sel.selectedOptions[0].text + ' » ? Ce choix est définitif : seule la direction ADG pourra le modifier.')) return;
   const { error } = await sb.rpc('set_my_university', { p_univ: sel.value });
   if (error) { er.textContent = errMsg(error); return; }
   toast('Zone enregistrée'); boot();
@@ -256,15 +256,15 @@ function subSelf() {
 function renderStage() {
   const s = me.stage, n = esc(firstName(me.full_name));
   let body = '';
-  if (s === 'pending') body = `<div class="card"><h2>⏳ Inscription reçue</h2><p>Merci ${n} ! Le manager de votre zone (ou à défaut l'administration) examine votre inscription <b>(étape 1 sur 2)</b>. Vous serez prévenu automatiquement : cet écran s'actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
-  if (s === 'kyc') body = `<div class="card"><h2>✅ Étape 1 validée — complétez votre dossier</h2>${me.refusal_reason ? `<p class="err"><b>❌ Dossier refusé par l'administration :</b> ${esc(me.refusal_reason)}</p>` : ''}<p class="mu">Ces informations restent privées et servent uniquement à vérifier votre identité et à vous verser vos gains.</p>
+  if (s === 'pending') body = `<div class="card"><h2>⏳ Inscription reçue</h2><p>Merci ${n} ! Le manager de votre zone (ou à défaut la direction ADG) examine votre inscription <b>(étape 1 sur 2)</b>. Vous serez prévenu automatiquement : cet écran s'actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
+  if (s === 'kyc') body = `<div class="card"><h2>✅ Étape 1 validée — complétez votre dossier</h2>${me.refusal_reason ? `<p class="err"><b>❌ Dossier refusé par la direction ADG :</b> ${esc(me.refusal_reason)}</p>` : ''}<p class="mu">Ces informations restent privées et servent uniquement à vérifier votre identité et à vous verser vos gains.</p>
     <form onsubmit="doKyc(event)"><span class="lb">Photo de profil (visage visible)</span><input id="kf1" type="file" accept="image/*" required>
     <span class="lb">Capture ou photo de votre pièce d'identité (bien visible)</span><input id="kf2" type="file" accept="image/*" required>
     <span class="lb">Réseau mobile money</span><select id="kn"><option>Airtel Money</option><option>Orange Money</option><option>M-Pesa</option><option>Africell Money</option><option>Autre</option></select>
     <input id="km" type="tel" placeholder="Numéro mobile money (ex: 0999...)" required><p class="err" id="ke"></p><button class="p" id="kb">Envoyer mon dossier</button></form></div>`;
-  if (s === 'review') body = `<div class="card"><h2>🔎 Dossier en cours de vérification</h2><p>Merci ${n}. Le manager de votre zone (ou à défaut l'administration) vérifie votre dossier <b>(étape 2 sur 2)</b>, puis le soumet à l'administration. Votre espace s'ouvrira après validation de l'administration et activation par votre manager.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
-  if (s === 'submitted') body = `<div class="card"><h2>📤 Dossier transmis à l'administration</h2><p>Merci ${n}. Votre manager a vérifié votre dossier et l'a soumis à l'administration, qui va le valider ou vous expliquer ce qu'il faut corriger.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
-  if (s === 'approved') body = `<div class="card"><h2>✅ Dossier validé par l'administration</h2><p>Félicitations ${n} ! Il ne reste qu'à attendre que votre manager active votre compte. Cet écran s'actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
+  if (s === 'review') body = `<div class="card"><h2>🔎 Dossier en cours de vérification</h2><p>Merci ${n}. Le manager de votre zone (ou à défaut la direction ADG) vérifie votre dossier <b>(étape 2 sur 2)</b>, puis le soumet à la direction ADG. Votre espace s'ouvrira après validation de la direction ADG et activation par votre manager.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
+  if (s === 'submitted') body = `<div class="card"><h2>📤 Dossier transmis à la direction ADG</h2><p>Merci ${n}. Votre manager a vérifié votre dossier et l'a soumis à la direction ADG, qui va le valider ou vous expliquer ce qu'il faut corriger.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
+  if (s === 'approved') body = `<div class="card"><h2>✅ Dossier validé par la direction ADG</h2><p>Félicitations ${n} ! Il ne reste qu'à attendre que votre manager active votre compte. Cet écran s'actualisera tout seul.</p><button class="s" onclick="boot()">Vérifier maintenant</button></div>`;
   $('#app').innerHTML = shell('Bienvenue ' + n, body);
 }
 async function doKyc(e) {
@@ -495,7 +495,7 @@ function renderAdmin() {
   if (tab === 'remu' && window.ADG_PAY) body = ADG_PAY.adminHtml();
   if (tab === 'terrain' && window.ADG_FIELD) body = ADG_FIELD.adminHtml();
   if (tab === 'mrep' && window.ADG_DAY) body = ADG_DAY.adminHtml();
-  $('#app').innerHTML = shell('Admin — Ambassadeurs', body,
+  $('#app').innerHTML = shell('La direction ADG — Ambassadeurs', body,
     `<nav>${[['home', '📊 Stats'], ['coach', '🧠 Coach'], ['remu', '💰 Rémunération'], ['terrain', '📍 Terrain'], ['mrep', '📑 Rapports'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Zones'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['journal', '📜 Journal'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
   if (tab === 'journal' && window.ADG_JR) ADG_JR.mount();
   if (tab === 'rec' && window.ADG_RT) ADG_RT.adminMount();
@@ -523,7 +523,7 @@ async function mgrActiveAny(id, flag) { if (!flag && !confirm('Suspendre ce comp
 async function setStage(id, stage) {
   const { error } = await sb.rpc('mgr_set_stage', { p_user: id, p_stage: stage });
   if (error) return alert(error.message);
-  toast(stage === 'kyc' ? 'Étape 1 validée : l\'ambassadeur peut envoyer son dossier' : stage === 'submitted' ? 'Dossier soumis à l’administration' : stage === 'active' ? 'Ambassadeur activé 🎉' : 'Mis à jour');
+  toast(stage === 'kyc' ? 'Étape 1 validée : l\'ambassadeur peut envoyer son dossier' : stage === 'submitted' ? 'Dossier soumis à la direction ADG' : stage === 'active' ? 'Ambassadeur activé 🎉' : 'Mis à jour');
   closeModal(); await refresh();
 }
 async function delAmb(id, name) {
@@ -540,7 +540,7 @@ function kycActs(a) {
     if (a.stage === 'review' && !hasMgr(a)) return btn('p', `setStage('${a.id}','active')`, '✔ Valider (étape 2) — activer le compte');
     return '';
   }
-  if (a.stage === 'review') return btn('p', `setStage('${a.id}','submitted')`, '📤 Soumettre à l’administration');
+  if (a.stage === 'review') return btn('p', `setStage('${a.id}','submitted')`, '📤 Soumettre à la direction ADG');
   if (a.stage === 'approved') return btn('p', `setStage('${a.id}','active')`, '✔ Activer l’ambassadeur');
   return '';
 }
@@ -605,7 +605,7 @@ async function refresh() { if (me.role === 'admin') { await loadAdmin(); renderA
 const typing = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
 const sameDay = d => new Date(d).toDateString() === new Date().toDateString();
 const sum = (l, k) => l.reduce((a, x) => a + (+x[k] || 0), 0);
-const stageTxt = { pending: 'Inscription à valider', kyc: 'Dossier à envoyer', review: 'Dossier à vérifier', submitted: 'Soumis à l’administration', approved: 'Validé par l’administration — à activer', active: 'Actif' };
+const stageTxt = { pending: 'Inscription à valider', kyc: 'Dossier à envoyer', review: 'Dossier à vérifier', submitted: 'Soumis à la direction ADG', approved: 'Validé par la direction ADG — à activer', active: 'Actif' };
 
 /* ---------- Ambassadeurs inscrits avant le 25/11/2026 : accès réservé à la liste blanche ---------- */
 const ADG_CUTOFF = '2026-11-25T15:30:00Z';
@@ -627,13 +627,13 @@ function adgBanned(p, email) {
   return p.role === 'ambassador' && !!p.created_at && new Date(p.created_at) < new Date(ADG_CUTOFF) && !adgAllowed(p, email);
 }
 async function adgBannedScreen() {
-  $('#app').innerHTML = shell('Accès refusé', "<div class='card'><h2>⛔ Accès retiré</h2><p>Votre accès à ADG Bureau a été retiré. Contactez l'administration d'Answer Digital.</p></div>");
+  $('#app').innerHTML = shell('Accès refusé', "<div class='card'><h2>⛔ Accès retiré</h2><p>Votre accès à ADG Bureau a été retiré. Contactez la direction ADG d'Answer Digital.</p></div>");
   try { await sb.auth.signOut(); } catch (e) {}
   me = null; avatarUrl = '';
 }
 
 function suspendedScreen() {
-  $('#app').innerHTML = shell('Compte suspendu', `<div class="card"><h2>⛔ Votre compte est suspendu</h2><p>Contactez votre manager ou l'administration pour plus d'informations.</p></div>`);
+  $('#app').innerHTML = shell('Compte suspendu', `<div class="card"><h2>⛔ Votre compte est suspendu</h2><p>Contactez votre manager ou la direction ADG pour plus d'informations.</p></div>`);
 }
 
 function memberStats(a, sales, led) {
@@ -707,7 +707,7 @@ function subMgr() {
 function renderMgr() {
   const team = D.ambs, active = team.filter(a => a.stage === 'active'), toDo = team.filter(a => a.stage === 'pending' || a.stage === 'review' || a.stage === 'approved').length;
   let body = '';
-  if (tab === 'home') body = `${me.university_id ? '' : '<div class="card"><h2>⏳ En attente d’affectation</h2><p>L’administration ne vous a pas encore affecté de zone. Votre équipe apparaîtra ici dès l’affectation.</p></div>'}${handoverMgrHtml()}${debtWarn(D.debts)}${instrHtml()}<div class="grid">
+  if (tab === 'home') body = `${me.university_id ? '' : '<div class="card"><h2>⏳ En attente d’affectation</h2><p>La direction ADG ne vous a pas encore affecté de zone. Votre équipe apparaîtra ici dès l’affectation.</p></div>'}${handoverMgrHtml()}${debtWarn(D.debts)}${instrHtml()}<div class="grid">
     <div class="kpi"><small>Ambassadeurs actifs</small><b>${active.length}</b></div>
     <div class="kpi"><small>Ventes validées</small><b>${D.sales.filter(s => s.status === 'validated').length}</b></div></div>
     ${D.zones.length > 1 ? `<div class="card" style="margin-top:12px" id="myz"><h2>🏫 Mes zones (${D.zones.length})</h2>${zoneSearch('#myz', 'Rechercher une zone…', F.mzq, 'F.mzq=this.value;')}${D.zones.map(z => { const n = active.filter(a => a.university_id === z.id).length; return `<div class="row" data-q="${esc(normTxt(z.name))}"><div><b>${esc(z.name)}</b></div><small>${n} ambassadeur${n > 1 ? 's' : ''} actif${n > 1 ? 's' : ''}</small></div>`; }).join('')}${noZoneFound}</div>` : ''}
@@ -752,7 +752,7 @@ const kindTxt = { day: 'du jour', '3days': 'sur 3 jours', week: 'sur la semaine'
 function myDebtsHtml(debts) {
   debts = debts || []; if (!debts.length) return '';
   const open = debts.filter(d => d.status === 'open'), tot = open.reduce((a, d) => a + debtLeft(d), 0);
-  return `<div class="card"><h2>💳 Mes dettes envers l'administration</h2>
+  return `<div class="card"><h2>💳 Mes dettes envers la direction ADG</h2>
     <p style="margin:4px 0">${open.length ? `Reste à rembourser : <b class="down">${usd(tot)}</b><br><small class="mu">Elles sont déduites automatiquement de votre prochain paiement.</small>` : '<span class="mu">Aucune dette en cours.</span>'}</p>
     ${debts.map(d => `<div class="row"><div><b>${usd(d.amount_usd)}</b> ${d.status === 'settled' ? '✅ remboursée' : d.status === 'cancelled' ? '🚫 annulée' : ''}<br><small>${esc(d.reason || 'Dette')} · ${fmtD(d.created_at)}${d.status === 'open' && +d.repaid_usd > 0 ? ' · déjà remboursé ' + usd(d.repaid_usd) : ''}</small></div><b class="${d.status === 'open' ? 'down' : 'mu'}">${d.status === 'open' ? usd(debtLeft(d)) : ''}</b></div>`).join('')}</div>`;
 }
@@ -816,7 +816,7 @@ function goalsHtml() {
   if (msg) h += `<div class="card"><h2>💬 Message de votre leader</h2><p style="margin:0 0 6px;white-space:pre-line">${esc(msg.message)}</p><small class="mu">${msg.day === t ? 'Aujourd\'hui' : fmtK(msg.day)}</small></div>`;
   if (!day) h += `<div class="card"><h2>🎯 Target du jour</h2><p class="mu" style="margin:0">Votre target du jour est en préparation : il apparaît ici à l'ouverture de la journée.</p></div>`;
   else h += `<div class="card"><h2>🎯 Aujourd'hui — ${fmtK(t)}</h2><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:28px">${today.reached} / ${day.target} <small>vente(s)</small></b><b class="${pct(today.reached, day.target) >= 100 ? 'up' : ''}">${pct(today.reached, day.target)}%</b></div>${bar(pct(today.reached, day.target))}
-    <p class="mu" style="margin:0"><small>${day.source === 'admin' ? '✍️ Target fixé par l\'administration' : '🤖 Target calculé automatiquement d\'après vos résultats'}${day.note ? ' · ' + esc(day.note) : ''}. Vos ventes validées sont comptées automatiquement.</small></p></div>`;
+    <p class="mu" style="margin:0"><small>${day.source === 'admin' ? '✍️ Target fixé par la direction ADG' : '🤖 Target calculé automatiquement d\'après vos résultats'}${day.note ? ' · ' + esc(day.note) : ''}. Vos ventes validées sont comptées automatiquement.</small></p></div>`;
   const hist = dayRows(tg, pr, 14);
   const done = hist.filter(x => x.target), best = done.reduce((a, x) => x.reached > a ? x.reached : a, 0), avg = done.length ? Math.round(done.reduce((a, x) => a + x.reached, 0) / done.length * 10) / 10 : 0, ok = done.filter(x => x.reached >= x.target).length;
   h += `<div class="card"><h2>📈 Mes progrès (14 jours)</h2><div class="grid" style="margin-bottom:10px"><div class="kpi"><small>Moyenne / jour</small><b>${avg}</b></div><div class="kpi"><small>Meilleur jour</small><b>${best}</b></div><div class="kpi"><small>Targets tenus</small><b>${ok}/${done.length}</b></div></div><canvas id="c3" height="170"></canvas></div>
@@ -840,7 +840,7 @@ function instrHtml() {
   return `<div class="card"><h2>📋 ${esc(x.title)}</h2><p style="margin:0 0 6px;white-space:pre-line">${esc(x.body)}</p><small class="mu">${x.day === t ? 'Aujourd\'hui' : fmtK(x.day)} · envoyées automatiquement</small></div>`;
 }
 
-/* Interventions manuelles de l'administration */
+/* Interventions manuelles de la direction ADG */
 async function gcall(fn, args, ok) { const { error } = await sb.rpc(fn, args); if (error) return alert(error.message); toast(ok); await loadAdmin(); renderAdmin(); }
 const gname = id => (((D.team || {}).members || []).find(m => m.id === id) || {}).full_name || 'cet ambassadeur';
 function editGoal(id, cur) {
@@ -929,18 +929,18 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.classList.add('off'); setTimeout(() => s.remove(), 500); } }, 900));
 </script>
-<script src="onboarding.js?v=2"></script>
-<script src="reunion.js?v=3"></script>
+<script src="onboarding.js?v=3"></script>
+<script src="reunion.js?v=4"></script>
 <script src="bureau-inbox.js?v=2"></script>
 <script src="journal.js?v=1"></script>
 <script src="appel.js?v=6"></script>
-<script src="periodes.js?v=2"></script>
+<script src="periodes.js?v=3"></script>
 <script src="push.js?v=3"></script>
 <script src="coach.js?v=3"></script>
-<script src="remuneration.js?v=2"></script>
-<script src="terrain.js?v=6"></script>
+<script src="remuneration.js?v=3"></script>
+<script src="terrain.js?v=7"></script>
 <script src="carnet.js?v=1"></script>
-<script src="journee.js?v=2"></script>
-<script src="tuiles.js?v=4"></script>
+<script src="journee.js?v=3"></script>
+<script src="tuiles.js?v=5"></script>
 </body>
 </html>
