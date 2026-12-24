@@ -83,7 +83,7 @@
     };
   }
 
-  /* ---------- Administration ---------- */
+  /* ---------- La direction ADG ---------- */
   async function loadAdm() {
     if (C.admBusy) return; C.admBusy = true;
     if (!C.m) C.m = todayK().slice(0, 7);
@@ -135,7 +135,7 @@
     return control + totals + rows.map(personCard).join('') + settings;
   }
 
-  /* ---------- Actions de l'administration ---------- */
+  /* ---------- Actions de la direction ADG ---------- */
   async function ctl(scope, person, action, at, msg) {
     if (!confirm(msg)) return;
     const { data, error } = await sb.rpc('admin_pay_control', { p_scope: scope, p_person: person, p_action: action, p_run_at: at });
