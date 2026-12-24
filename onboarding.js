@@ -41,7 +41,7 @@
     document.body.classList.remove('admopen');
     var qr = Array.prototype.find.call(right.querySelectorAll('button'), function (b) { return /openShare/.test(b.getAttribute('onclick') || ''); });
     var head = document.createElement('div'); head.className = 'admhead';
-    var nm = document.createElement('b'); nm.textContent = (me.full_name || 'Administration'); head.appendChild(nm);
+    var nm = document.createElement('b'); nm.textContent = (me.full_name || 'La direction ADG'); head.appendChild(nm);
     Array.prototype.slice.call(right.children).forEach(function (el) { if (el !== qr) head.appendChild(el); });
     nav.classList.add('adm');
     nav.insertBefore(head, nav.firstChild);
