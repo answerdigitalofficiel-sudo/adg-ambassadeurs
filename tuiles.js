@@ -55,7 +55,7 @@
     home: ['Statistiques', 'stats', P], goals: ['Objectifs', 'target', P], sales: ['Ventes', 'receipt', P],
     clients: ['Mes clients', 'users', P], carnet: ['Carnet de prospects', 'book', P], pay: ['Salaire', 'wallet', P], remu: ['Rémunération', 'money', P],
     ambs: ['Équipe', 'users', E], team: ['Mon équipe', 'users', E], univ: ['Zones', 'school', E],
-    terrain: ['Terrain', 'pin', E], day: ['Ma journée', 'list', E], mrep: ['Rapports des managers', 'list', E], field: ['Terrain', 'pin', E], pistes: ['Pistes', 'pin', E], add: ['Ajouter un client', 'addUser', E],
+    terrain: ['Terrain', 'pin', E], day: ['Ma journée', 'list', E], mrep: ['Rapports', 'list', E], field: ['Terrain', 'pin', E], pistes: ['Pistes', 'pin', E], add: ['Ajouter un client', 'addUser', E],
     coach: ['Coach', 'coach', C], bur: ['Bureau', 'inbox', C], grp: ['Message groupé', 'mega', C],
     msg: ['Messagerie', 'chat', C], onb: ['Messages d’accueil', 'mail', C],
     rec: ['Test', 'test', R], cand: ['Candidatures', 'mail', R],
@@ -64,7 +64,7 @@
     suivi: ['Suivi', 'stats', G], fin: ['Finances', 'money', G], cli: ['Clientèle', 'ticket', G]
   };
   var J = 'Ma journée', O = 'Outils';
-  var ORDER = [J, P, E, C, R, G, O, 'Autres', 'Administration'];
+  var ORDER = [J, P, E, C, R, G, O, 'Autres', 'La direction ADG'];
 
   var css = document.createElement('style');
   css.textContent =
@@ -150,7 +150,7 @@
   function roleLabel(a) {
     if (!a) return '';
     if (window.BU) return a.role_label || 'Direction';
-    if (a.role === 'admin') return 'Administration';
+    if (a.role === 'admin') return 'La direction ADG';
     if (a.role === 'manager') return 'Manager';
     return a.is_chief ? 'Ambassadeur en chef' : 'Ambassadeur';
   }
@@ -232,7 +232,7 @@
     tabs.forEach(function (t, i) {
       if (t.key === 'home' && !t.adm) return; // son contenu est déjà réparti en tuiles
       var k = K[t.key];
-      list.push({ id: (t.adm ? 'adm-' : '') + (t.key || 'x' + i), label: t.text === 'Paie' ? 'Paie' : k ? k[0] : t.text, icon: k ? k[1] : 'dot', group: t.adm ? 'Administration' : k ? k[2] : 'Autres', badge: t.badge, run: t.run });
+      list.push({ id: (t.adm ? 'adm-' : '') + (t.key || 'x' + i), label: t.text === 'Paie' ? 'Paie' : k ? k[0] : t.text, icon: k ? k[1] : 'dot', group: t.adm ? 'La direction ADG' : k ? k[2] : 'Autres', badge: t.badge, run: t.run });
     });
     return list;
   }
