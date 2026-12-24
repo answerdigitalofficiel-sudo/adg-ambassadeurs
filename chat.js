@@ -1,7 +1,7 @@
 /* ADG Ambassadeurs — messagerie flottante (texte, image, audio).
    Fichier indépendant : s'il échoue, le reste de l'application n'est pas affecté. Nécessite sql/011, sql/012 et sql/013.
-   Règles (appliquées côté serveur) : ambassadeur ↔ son équipe et son manager uniquement ; manager ↔ son équipe, les autres managers et l'administration ;
-   l'administration → managers et ambassadeurs (les ambassadeurs ne peuvent pas lui répondre).
+   Règles (appliquées côté serveur) : ambassadeur ↔ son équipe et son manager uniquement ; manager ↔ son équipe, les autres managers et la direction ADG ;
+   la direction ADG → managers et ambassadeurs (les ambassadeurs ne peuvent pas lui répondre).
    Stockage : les TEXTES sont enregistrés sur le serveur. Les photos et audios (audio : 4 minutes maximum) ne sont gardés que dans les téléphones :
    ils transitent par le serveur seulement le temps d'être livrés (livrés à la connexion du destinataire), puis le fichier est effacé du serveur.
    Aucun numéro de téléphone n'est exposé : on voit le nom enregistré et le poste. */
@@ -14,7 +14,7 @@
   const ME = () => { try { return me; } catch (e) { return null; } };
   const SB = () => { try { return sb; } catch (e) { return null; } };
   const eligible = m => !!m && m.active !== false && (m.role === 'admin' || m.role === 'manager' || (m.role === 'ambassador' && m.stage === 'active' && !!m.university_id));
-  const poste = p => p.role === 'bureau' ? 'Bureau' : p.role === 'admin' ? 'Administration' : p.role === 'manager' ? 'Manager' : p.is_chief ? 'Ambassadeur en chef' : 'Ambassadeur';
+  const poste = p => p.role === 'bureau' ? 'Bureau' : p.role === 'admin' ? 'La direction ADG' : p.role === 'manager' ? 'Manager' : p.is_chief ? 'Ambassadeur en chef' : 'Ambassadeur';
   const keyOf = m => m.key ? m.key : (m.univ_id ? 'g:' + m.univ_id : 'u:' + (m.sender_id === ME().id ? m.recipient_id : m.sender_id));
   const hm = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const dk = d => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
@@ -127,7 +127,7 @@
   /* ---------- Liste des conversations ---------- */
   function catOf(p) {
     const u = ME();
-    if (p.role === 'admin') return [1, 'Administration'];
+    if (p.role === 'admin') return [1, 'La direction ADG'];
     if (p.role === 'manager') return u.role === 'admin' ? [2, 'Managers'] : (u.role === 'ambassador' ? [2, 'Mon manager'] : [4, 'Autres managers']);
     return [3, u.role === 'admin' ? 'Ambassadeurs' : 'Mon équipe'];
   }
@@ -200,7 +200,7 @@
   }
   function renderComposer() {
     const c = $q('#chComposer'); c.style.display = 'flex';
-    if (S.cur && !S.cur.canWrite) { c.innerHTML = `<span class='chro'>Message de l'administration : vous ne pouvez pas répondre ici.</span>`; return; }
+    if (S.cur && !S.cur.canWrite) { c.innerHTML = `<span class='chro'>Message de la direction ADG : vous ne pouvez pas répondre ici.</span>`; return; }
     if (S.rec) { c.innerHTML = `<span class='chrec'>🔴 Enregistrement <b id='chT'>0:00</b></span><button type='button' class='chbtn' data-act='rec-cancel'>Annuler</button><button type='button' class='chbtn chok' data-act='rec-send'>Envoyer</button>`; return; }
     c.innerHTML = `<label class='chi2' for='chImg' title='Photo'>📷</label><input type='file' id='chImg' accept='image/*' style='display:none'><input id='chIn' placeholder='Écrire un message…' maxlength='2000' autocomplete='off'><button type='button' class='chi2' data-act='rec' title='Message vocal'>🎤</button><button type='button' class='chbtn chok' data-act='send'>➤</button>`;
   }
@@ -292,7 +292,7 @@
   }
   function announce(m, rec, quiet) {
     if (!S.by[m.sender_id]) {
-      if (m.sender_role === 'admin') { const en = { id: m.sender_id, full_name: m.sender_name || 'Administration', role: 'admin', is_chief: false, university_name: '', can_write: false }; S.by[en.id] = en; S.dir.push(en); }
+      if (m.sender_role === 'admin') { const en = { id: m.sender_id, full_name: m.sender_name || 'La direction ADG', role: 'admin', is_chief: false, university_name: '', can_write: false }; S.by[en.id] = en; S.dir.push(en); }
       else loadDir();
     }
     const ad = adapt(rec);
