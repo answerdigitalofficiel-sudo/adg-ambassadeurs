@@ -18,6 +18,7 @@
 <script src="offline-data.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="pause.js?v=1"></script>
 <script src="features.js?v=4"></script>
 <script src="chat.js?v=3"></script>
 <script src="recrutement.js"></script>
@@ -208,6 +209,7 @@ async function boot() {
   clearInterval(pollT); if (chan) { sb.removeChannel(chan); chan = null; }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return showAuth();
+  if (window.ADG_PAUSE && await ADG_PAUSE.gate(session.user.id)) return;
   const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).single();
   if (error || !data) { try { const bm = await sb.from('bureau_members').select('id').eq('user_id', session.user.id).maybeSingle(); if (bm.data) { location.href = 'bureau/'; return; } } catch (e) { /* Bureau pas encore installé */ } return showAuth('Profil introuvable.'); }
   me = data; tab = 'home';
@@ -495,8 +497,9 @@ function renderAdmin() {
   if (tab === 'remu' && window.ADG_PAY) body = ADG_PAY.adminHtml();
   if (tab === 'terrain' && window.ADG_FIELD) body = ADG_FIELD.adminHtml();
   if (tab === 'mrep' && window.ADG_DAY) body = ADG_DAY.adminHtml();
+  if (tab === 'pause' && window.ADG_PAUSE) body = ADG_PAUSE.adminHtml();
   $('#app').innerHTML = shell('La direction ADG — Ambassadeurs', body,
-    `<nav>${[['home', '📊 Stats'], ['coach', '🧠 Coach'], ['remu', '💰 Rémunération'], ['terrain', '📍 Terrain'], ['mrep', '📑 Rapports'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Zones'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['journal', '📜 Journal'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
+    `<nav>${[['home', '📊 Stats'], ['coach', '🧠 Coach'], ['remu', '💰 Rémunération'], ['terrain', '📍 Terrain'], ['mrep', '📑 Rapports'], ['sales', `🧾 Ventes${pend ? `<span class="bd">${pend}</span>` : ''}`], ['ambs', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['univ', '🏫 Zones'], ['pause', '⏸️ Pause'], ['pay', '💰 Paie'], ['goals', '🎯 Obj.'], ['add', '➕ Client'], ['rec', '🧪 Test'], ['cand', '📨 Candidatures'], ['grp', '📣 Message groupé'], ['journal', '📜 Journal'], ['apps', '⚙️ Réglages']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderAdmin()">${l}</button>`).join('')}</nav>`);
   if (tab === 'journal' && window.ADG_JR) ADG_JR.mount();
   if (tab === 'rec' && window.ADG_RT) ADG_RT.adminMount();
   if (tab === 'cand' && window.ADG_RC) ADG_RC.adminMount();
@@ -941,6 +944,6 @@ boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.class
 <script src="terrain.js?v=7"></script>
 <script src="carnet.js?v=1"></script>
 <script src="journee.js?v=3"></script>
-<script src="tuiles.js?v=5"></script>
+<script src="tuiles.js?v=6"></script>
 </body>
 </html>
