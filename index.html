@@ -18,8 +18,8 @@
 <script src="offline-data.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="features.js"></script>
-<script src="chat.js"></script>
+<script src="features.js?v=2"></script>
+<script src="chat.js?v=2"></script>
 <script src="recrutement.js"></script>
 <script src="candidatures.js"></script>
 <script src="groupe.js"></script>
@@ -394,6 +394,7 @@ async function loadAdmin() {
   const [gs, gp, mi] = await Promise.all([sb.from('goal_settings').select('*').eq('id', 1).maybeSingle(), sb.from('goal_prefs').select('*'), sb.from('manager_instructions').select('*').eq('day', todayK())]);
   D.gset = gs.data || null; D.gprefs = gp.data || []; D.instrAll = mi.data || [];
   const hv = await sb.from('manager_handovers').select('*').in('status', ['pending', 'handed']); D.hand = hv.data || [];
+  const mz = await sb.from('manager_zones').select('manager_id, university_id'); D.mz = mz.data || [];
 }
 function subAdmin() {
   const reload = async () => { await loadAdmin(); if (!document.activeElement || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) renderAdmin(); };
@@ -411,6 +412,7 @@ const ambStats = a => {
   return { total: v.length, pending: mine.filter(s => s.status === 'pending').length, cur: c(ms[5]), prev: c(ms[4]), last: v[0]?.validated_at || v[0]?.created_at };
 };
 function renderAdmin() {
+  if (tab === 'univ' && F.zq) queueMicrotask(() => filterRows(F.zq, '#zlist'));
   const ms = months();
   const pend = D.sales.filter(s => s.status === 'pending').length;
   const val = D.sales.filter(s => s.status === 'validated');
@@ -440,13 +442,13 @@ function renderAdmin() {
   if (tab === 'ambs') {
     const p1 = D.ambs.filter(a => a.stage === 'pending' && !hasMgr(a)), p2 = D.ambs.filter(a => a.stage === 'review' && !hasMgr(a)), p15 = D.ambs.filter(a => a.stage === 'kyc');
     const del = a => `<button class="ko" onclick="delAmb('${a.id}','${esc(a.full_name).replace(/'/g, '')}')">🗑</button>`;
-    const un = a => esc((D.univ.find(u => u.id === a.university_id) || {}).name || 'Sans zone');
+    const un = a => esc((a.role === 'manager' ? zonesLabel(a) : zoneName(a.university_id)) || 'Sans zone');
     body = broadcastCard() + `${p1.length ? `<div class="sec">Étape 1 — Inscriptions à valider (${p1.length})</div><div class="card">${p1.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${un(a)} · <a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a> · ${fmtD(a.created_at)}</small></div><div class="acts"><button class="ok" onclick="setStage('${a.id}','kyc')">✔ Valider</button>${del(a)}</div></div>`).join('')}</div>` : ''}
     ${p2.length ? `<div class="sec">Étape 2 — Dossiers à vérifier (${p2.length})</div><div class="card">${p2.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${un(a)} · ${esc(a.momo_network || '')} ${esc(a.momo_number || '')}</small></div><div class="acts"><button class="s" onclick="viewKyc('${a.id}')">Voir le dossier</button>${del(a)}</div></div>`).join('')}</div>` : ''}
     ${p15.length ? `<div class="sec">Dossier en cours de remplissage (${p15.length})</div><div class="card">${p15.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${un(a)} · étape 1 validée</small></div>${del(a)}</div>`).join('')}</div>` : ''}
     ${D.cands.length ? `<div class="sec">Managers à valider (${D.cands.length})</div><div class="card">${D.cands.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small><a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a> · ${fmtD(a.created_at)}</small></div><div class="acts"><button class="ok" onclick="validateMgr('${a.id}')">✔ Valider</button>${del(a)}</div></div>`).join('')}</div>` : ''}
     ${D.ambs.filter(a => a.stage === 'submitted').length ? `<div class="sec">Dossiers soumis par les managers (${D.ambs.filter(a => a.stage === 'submitted').length})</div><div class="card">${D.ambs.filter(a => a.stage === 'submitted').map(a => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${un(a)} · ${esc(a.momo_network || '')} ${esc(a.momo_number || '')}</small></div><div class="acts"><button class="s" onclick="viewKyc('${a.id}')">Voir le dossier</button></div></div>`).join('')}</div>` : ''}
-    <div class="sec">Affectation des managers</div><div class="card">${D.mgrs.map(m => `<div class="row"><div><b>${esc(m.full_name)}</b><br><small>${m.university_id ? un(m) : 'Sans zone'}</small></div><div class="acts"><select style="margin:0" onchange="setMgrUniv('${m.id}',this.value)"><option value="">— ${m.university_id ? 'Changer' : 'Affecter'} —</option>${D.univ.filter(u => u.active && u.id !== m.university_id).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>${m.university_id ? `<button class="ko" onclick="setMgrUniv('${m.id}','')">Retirer</button>` : ''}</div></div>`).join('') || '<p class="mu">Aucun manager.</p>'}</div>
+    <div class="sec">Affectation des managers</div><div class="card">${D.mgrs.map(m => `<div class="row"><div><b>${esc(m.full_name)}</b><br><small>${un(m)}</small></div><div class="acts"><button class="s" onclick="pickZones('${m.id}')">🏫 Choisir les zones</button></div></div>`).join('') || '<p class="mu">Aucun manager.</p>'}</div>
     <div class="sec">Managers (${D.mgrs.length})</div><div class="card"><p class="mu" style="margin:0 0 8px"><small>Chaque manager valide lui-même les nouveaux ambassadeurs de sa zone. Vous voyez ici leur nombre et leur identité enregistrée ; vous ne validez que dans une zone sans manager.</small></p>${D.mgrs.map(m => { const g = D.mled.filter(l => l.manager_id === m.id); return `<div class="row"><div><b>${esc(m.full_name)}</b> ${m.active ? '' : '<span class="tag t-rejected">Suspendu</span>'}<br><small>${un(m)} · 👥 ${nbTeam(m)}</small></div><div class="acts"><button class="s" onclick="showTeamIdentity('${m.id}')">👥 Équipe</button><button class="s" onclick="mgrActiveAny('${m.id}',${!m.active})">${m.active ? 'Suspendre' : 'Réactiver'}</button><button class="s" onclick="unsetMgr('${m.id}')">Retirer</button>${del(m)}</div></div>`; }).join('') || '<p class="mu">Aucun manager. Une personne s\'inscrit normalement, puis vous la nommez manager dans l\'onglet 🏫 Zones</p>'}</div>
     <div class="sec">Ambassadeurs actifs (${actifs.length})</div><div class="card"><div style="overflow-x:auto"><table><tr><th>Nom</th><th>Zone</th><th>Validés</th><th>Att.</th><th>Mois</th><th></th></tr>
     ${actifs.map(a => { const s = ambStats(a); return `<tr><td><a href="${wa(a.phone)}" target="_blank">${esc(a.full_name)}</a> ${a.is_chief ? '👑' : ''}${a.active ? '' : ' <small class="down">(suspendu)</small>'}<br><small>${esc(a.referral_code)}${a.momo_number ? ' · ' + esc(a.momo_network || '') + ' ' + esc(a.momo_number) : ''}</small></td><td><small>${un(a)}</small></td><td>${s.total}</td><td>${s.pending}</td><td>${s.cur} ${trend(s.cur, s.prev)}</td><td style="white-space:nowrap"><button class="s" onclick="mgrActiveAny('${a.id}',${!a.active})">${a.active ? 'Suspendre' : 'Réact.'}</button> ${del(a)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="mu">Aucun ambassadeur actif.</td></tr>'}</table></div></div>`;
@@ -454,17 +456,18 @@ function renderAdmin() {
   if (tab === 'univ') {
     const free = D.ambs.filter(a => !a.university_id);
     body = `<div class="card"><h2>Ajouter une zone</h2><form onsubmit="addUniv(event)"><input id="un1" placeholder="Nom de la zone" required><button class="p">Ajouter</button></form></div>` +
+      `<div id="zlist">${zoneSearch('#zlist', 'Rechercher une zone ou un manager…', F.zq, 'F.zq=this.value;')}` + noZoneFound +
       D.univ.map(u => {
-        const mgr = D.mgrs.find(m => m.university_id === u.id), team = D.ambs.filter(a => a.university_id === u.id), tIds = team.map(a => a.id);
+        const mgr = holderOfUniv(u.id), team = D.ambs.filter(a => a.university_id === u.id), tIds = team.map(a => a.id);
         const sv = D.sales.filter(s => s.status === 'validated' && tIds.includes(s.ambassador_id)).length, g = mgr ? D.mled.filter(l => l.manager_id === mgr.id) : [];
         const cands = D.ambs.filter(a => a.stage === 'active' && (a.university_id === u.id || !a.university_id));
-        return `<div class="card"><h2>🏫 ${esc(u.name)} ${u.active ? '' : '<small class="down">(masquée)</small>'}</h2>
+        return `<div class="card" data-q="${esc(normTxt(u.name + ' ' + (mgr ? mgr.full_name : '')))}"><h2>🏫 ${esc(u.name)} ${u.active ? '' : '<small class="down">(masquée)</small>'}</h2>
           ${univMgrHtml(u, mgr)}
           
           <p style="margin:8px 0 0"><b>Équipe :</b> ${team.length} · <b>Ventes validées :</b> ${sv}</p>
           ${team.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b> ${a.is_chief ? '👑' : ''} ${a.active ? '' : '<span class="tag t-rejected">Suspendu</span>'}<br><small>${stageTxt[a.stage]}</small></div><div class="acts">${a.stage === 'active' ? `<button class="s" onclick="mgrChief('${a.id}',${!a.is_chief})">${a.is_chief ? 'Retirer chef' : '👑 Chef'}</button>` : ''}</div></div>`).join('')}
           <div class="acts"><button class="s" onclick="toggleUniv('${u.id}',${!u.active})">${u.active ? 'Masquer' : 'Afficher'}</button></div></div>`;
-      }).join('') +
+      }).join('') + '</div>' +
       (free.length ? `<div class="sec">Ambassadeurs sans zone</div><div class="card">${free.map(a => `<div class="row"><div><b>${esc(a.full_name)}</b></div><select style="width:55%;margin:0" onchange="setUniv('${a.id}',this.value)"><option value="">— Affecter —</option>${D.univ.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></div>`).join('')}</div>` : '');
   }
   if (tab === 'journal' && window.ADG_JR) body = ADG_JR.html();
@@ -646,7 +649,7 @@ function teamList(members, sales, led, mode) {
       if (a.stage === 'active') acts += `<button class="${a.active ? 'ko' : 'ok'}" onclick="mgrActive('${a.id}',${!a.active})">${a.active ? 'Suspendre' : 'Réactiver'}</button>`;
     }
     return `<div class="row" style="align-items:flex-start"><div><b>${esc(a.full_name)}</b> ${a.is_chief ? '👑' : ''} ${a.active ? '' : '<span class="tag t-rejected">Suspendu</span>'}<br>
-      <small>${esc(a.referral_code)} · ${stageTxt[a.stage] || ''} · <a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a></small><br>
+      <small>${mode === 'mgr' && (D.zones || []).length > 1 ? esc((D.zones.find(z => z.id === a.university_id) || {}).name || '') + ' · ' : ''}${esc(a.referral_code)} · ${stageTxt[a.stage] || ''} · <a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a></small><br>
       <small>Validés : <b>${s.total}</b> · En attente : ${s.pending} · Aujourd'hui : <b>${s.today}</b></small>${acts ? `<div class="acts">${acts}</div>` : ''}</div></div>`;
   }).join('');
 }
@@ -678,7 +681,11 @@ async function loadMgr() {
     sb.from('payments').select('*').eq('person_id', me.id).order('created_at', { ascending: false })
   ]);
   const gT = await loadTeamGoals();
-  D = { debts: debts.data || [], pays: pays.data || [], team: gT, notifs: nt.data || [], ambs: team.data || [], sales: sales.data || [], led: led.data || [], mled: mled.data || [], apps: apps.data || [], univ: (un.data || []).find(u => u.id === me.university_id) };
+  const mz = await sb.from('manager_zones').select('university_id').eq('manager_id', me.id);
+  const ids = (mz.data || []).map(z => z.university_id); if (!ids.length && me.university_id) ids.push(me.university_id);
+  me.zones = ids;
+  const zones = (un.data || []).filter(u => ids.includes(u.id)).sort((a, b) => a.name.localeCompare(b.name));
+  D = { debts: debts.data || [], pays: pays.data || [], team: gT, notifs: nt.data || [], ambs: team.data || [], sales: sales.data || [], led: led.data || [], mled: mled.data || [], apps: apps.data || [], zones, univ: zones.length ? { name: zones.map(z => z.name).join(', ') } : null };
   const mi = await sb.from('manager_instructions').select('*').eq('manager_id', me.id).order('day', { ascending: false }).limit(7); D.instr = mi.data || [];
   const hm = await sb.from('manager_handovers').select('*').or('outgoing_id.eq.' + me.id + ',incoming_id.eq.' + me.id).order('created_at', { ascending: false }).limit(5); D.hand = hm.data || [];
 }
@@ -686,8 +693,8 @@ function subMgr() {
   const soft = async () => { await loadMgr(); if (!typing()) renderMgr(); };
   chan = sb.channel('mgr-' + me.id)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, async p => {
-      if (p.eventType === 'INSERT' && p.new.university_id === me.university_id) toast('🆕 Nouvelle inscription dans votre équipe');
-      if (p.eventType === 'UPDATE' && p.new.university_id === me.university_id && p.new.stage === 'review' && p.old.stage !== 'review') toast('🔎 Dossier à vérifier');
+      if (p.eventType === 'INSERT' && (me.zones || []).includes(p.new.university_id)) toast('🆕 Nouvelle inscription dans votre équipe');
+      if (p.eventType === 'UPDATE' && (me.zones || []).includes(p.new.university_id) && p.new.stage === 'review' && p.old.stage !== 'review') toast('🔎 Dossier à vérifier');
       await soft();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'sales' }, soft)
@@ -700,29 +707,31 @@ function renderMgr() {
   if (tab === 'home') body = `${me.university_id ? '' : '<div class="card"><h2>⏳ En attente d’affectation</h2><p>L’administration ne vous a pas encore affecté de zone. Votre équipe apparaîtra ici dès l’affectation.</p></div>'}${handoverMgrHtml()}${debtWarn(D.debts)}${instrHtml()}<div class="grid">
     <div class="kpi"><small>Ambassadeurs actifs</small><b>${active.length}</b></div>
     <div class="kpi"><small>Ventes validées</small><b>${D.sales.filter(s => s.status === 'validated').length}</b></div></div>
+    ${D.zones.length > 1 ? `<div class="card" style="margin-top:12px" id="myz"><h2>🏫 Mes zones (${D.zones.length})</h2>${zoneSearch('#myz', 'Rechercher une zone…', F.mzq, 'F.mzq=this.value;')}${D.zones.map(z => { const n = active.filter(a => a.university_id === z.id).length; return `<div class="row" data-q="${esc(normTxt(z.name))}"><div><b>${esc(z.name)}</b></div><small>${n} ambassadeur${n > 1 ? 's' : ''} actif${n > 1 ? 's' : ''}</small></div>`; }).join('')}${noZoneFound}</div>` : ''}
     ${toDo ? `<div class="card" style="margin-top:12px"><h2>🔔 ${toDo} ambassadeur(s) à valider</h2><button class="p" onclick="tab='team';renderMgr()">Ouvrir mon équipe</button></div>` : ''}
-    <div class="card" style="margin-top:12px"><h2>Résultats d'aujourd'hui — ${esc(D.univ?.name || '')}</h2>
+    <div class="card" style="margin-top:12px"><h2>Résultats d'aujourd'hui${D.zones.length > 1 ? '' : ' — ' + esc(D.univ?.name || '')}</h2>
       ${active.length ? `<table><tr><th>Ambassadeur</th><th>Ventes</th></tr>${active.map(a => { const s = memberStats(a, D.sales, D.led); return `<tr><td>${esc(a.full_name)} ${a.is_chief ? '👑' : ''}</td><td>${s.today}</td></tr>`; }).join('')}</table>` : '<p class="mu">Aucun ambassadeur actif.</p>'}
       </div>
     <canvas id="c1" height="1" style="display:none"></canvas>
     <div class="card"><h2>Notifications</h2>${D.notifs.length ? D.notifs.map(n => `<div class="row"><div>${esc(n.message)}<br><small>${fmtD(n.created_at)}</small></div></div>`).join('') : '<p class="mu">Rien pour le moment.</p>'}</div>`;
   if (tab === 'team') {
     const p1 = team.filter(a => a.stage === 'pending'), p2 = team.filter(a => a.stage === 'review'), rest = team.filter(a => a.stage !== 'pending' && a.stage !== 'review');
-    const row = (a, btns) => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small><a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a> · ${fmtD(a.created_at)}${a.momo_number ? ' · ' + esc(a.momo_network || '') + ' ' + esc(a.momo_number) : ''}</small></div><div class="acts">${btns}</div></div>`;
+    const row = (a, btns) => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${D.zones.length > 1 ? esc((D.zones.find(z => z.id === a.university_id) || {}).name || '') + ' · ' : ''}<a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a> · ${fmtD(a.created_at)}${a.momo_number ? ' · ' + esc(a.momo_network || '') + ' ' + esc(a.momo_number) : ''}</small></div><div class="acts">${btns}</div></div>`;
     body = broadcastCard() +
       (p1.length ? `<div class="sec">Étape 1 — Inscriptions à valider (${p1.length})</div><div class="card">${p1.map(a => row(a, `<button class="ok" onclick="setStage('${a.id}','kyc')">✔ Valider</button>`)).join('')}</div>` : '') +
       (p2.length ? `<div class="sec">Étape 2 — Dossiers à vérifier (${p2.length})</div><div class="card">${p2.map(a => row(a, `<button class="s" onclick="viewKyc('${a.id}')">Voir le dossier</button>`)).join('')}</div>` : '') +
       `<div class="sec">Mon équipe (${rest.length})</div><div class="card">${teamList(rest, D.sales, D.led, 'mgr')}</div>`;
   }
   if (tab === 'bur' && window.ADG_BI) body = ADG_BI.html();
-  if (tab === 'goals') body = instrHtml() + teamGoalsHtml(D.team);
+  if (tab === 'goals') body = instrHtml() + teamGoalsHtml(D.team, D.zones.length > 1 ? D.zones : null);
   if (tab === 'sales') body = `<div class="card"><h2>Ventes de mon équipe (${D.sales.length})</h2>${D.sales.map(s => `<div class="row"><div><b>${esc(s.client_name)}</b> ${tag(s.status)}<br><small>${esc(s.apps?.name || '—')} · ${fmtD(s.created_at)}</small><br><small>👤 ${esc(s.profiles?.full_name || '—')}</small></div></div>`).join('') || '<p class="mu">Aucune vente pour le moment.</p>'}</div>`;
   if (tab === 'coach' && window.ADG_COACH) body = ADG_COACH.userHtml();
   if (tab === 'pay' && window.ADG_PAY) body = ADG_PAY.userHtml();
   if (tab === 'field' && window.ADG_FIELD) body = ADG_FIELD.mgrHtml();
-  $('#app').innerHTML = shell('Manager — ' + esc(D.univ?.name || 'Zone'), body,
+  $('#app').innerHTML = shell('Manager — ' + esc(D.zones.length > 2 ? D.zones.length + ' zones' : (D.univ?.name || 'Zone')), body,
     `<nav>${[['home', '🏠 Accueil'], ['team', `👥 Équipe${toDo ? `<span class="bd">${toDo}</span>` : ''}`], ['sales', '🧾 Ventes'], ['goals', '🎯 Objectifs'], ['field', '📍 Terrain'], ['coach', '🧠 Coach'], ['pay', '💼 Salaire'], ['bur', '📨 Bureau']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';renderMgr()">${l}</button>`).join('')}</nav>`);
   if (tab === 'goals') drawTeamGoals(D.team);
+  if (tab === 'home' && F.mzq) filterRows(F.mzq, '#myz');
 }
 
 /* ---------- Dettes, paiements et objectifs ---------- */
@@ -870,7 +879,7 @@ function payPeople() {
   });
 }
 function payTabHtml() {
-  const all = payPeople(), un = a => esc((D.univ.find(u => u.id === a.university_id) || {}).name || 'Sans zone');
+  const all = payPeople(), un = a => esc((a.role === 'manager' ? zonesLabel(a) : zoneName(a.university_id)) || 'Sans zone');
   const list = (F.pf === 'all' ? all : all.filter(x => x.gross > 0 || x.pts > 0 || x.debt > 0)).sort((a, b) => b.net - a.net || b.debt - a.debt);
   const names = [...new Set(D.pays.map(x => x.person_name))].sort(), arch = D.pays.filter(x => !F.pp || x.person_name === F.pp);
   const openD = D.debts.filter(d => d.status === 'open'), nm = id => ((D.ambs.concat(D.mgrs)).find(x => x.id === id) || {}).full_name || '—';
@@ -926,6 +935,6 @@ boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.class
 <script src="coach.js?v=3"></script>
 <script src="remuneration.js?v=2"></script>
 <script src="terrain.js?v=6"></script>
-<script src="tuiles.js?v=1"></script>
+<script src="tuiles.js?v=2"></script>
 </body>
 </html>
