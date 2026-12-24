@@ -322,8 +322,13 @@
     try {
       sb.auth.getSession().then(function (r) { var s = r.data && r.data.session; extra.email = s && s.user && s.user.email; done(); }, function () {});
       if (a.university_id) sb.from('universities').select('id,name').then(function (r) {
-        var u = (r.data || []).filter(function (x) { return x.id === a.university_id; })[0];
-        extra.zone = u && u.name; done();
+        var all = r.data || [];
+        var show = function (ids) { extra.zone = all.filter(function (x) { return ids.indexOf(x.id) >= 0; }).map(function (x) { return x.name; }).join(', '); done(); };
+        if (a.role !== 'manager') return show([a.university_id]);
+        sb.from('manager_zones').select('university_id').eq('manager_id', a.id).then(function (z) {
+          var ids = (z.data || []).map(function (x) { return x.university_id; });
+          show(ids.length ? ids : [a.university_id]);
+        }, function () { show([a.university_id]); });
       }, function () {});
       if (a.role === 'ambassador') sb.rpc('chat_directory').then(function (r) {
         var m = (r.data || []).filter(function (x) { return x.role === 'manager' && x.same_team; })[0];
