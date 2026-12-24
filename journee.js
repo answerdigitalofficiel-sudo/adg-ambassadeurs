@@ -89,7 +89,7 @@
   }
 
   function done(day, data, sub) {
-    return `<div class="card"><h2>✅ Rapport remis</h2><p class="mu" style="margin:0 0 8px">${esc(long(day))} · remis à ${hm(sub)}. Il ne peut plus être modifié.</p>
+    return `<div class="card"><h2>✅ Rapport remis</h2><p class="mu" style="margin:0 0 8px">${esc(long(day))} · envoyé au responsable Commercial & Marketing à ${hm(sub)}. Il ne peut plus être modifié.</p>
       <p style="white-space:pre-line;overflow-wrap:anywhere">${esc(text(day, data))}</p><button type="button" class="s" data-dj="copy" data-day="${esc(day)}">Copier le rapport</button></div>`;
   }
   function html() {
@@ -117,7 +117,7 @@
       <div class="card"><h2>📑 3. Mon rapport de fin de journée</h2>
         ${REPORT.map(([k, l, t]) => `<span class="lb">${esc(l)}${OPTIONAL.includes(k) ? '' : ' *'}</span>` + (t === 'num' ? `<input type="number" min="0" inputmode="numeric" data-f="report.${k}" value="${esc(d.report[k] || '')}">` : `<textarea rows="3" data-f="report.${k}">${esc(d.report[k] || '')}</textarea>`)).join('')}
         <p class="mu" id="djSt" style="margin:10px 0 6px">${C.dirty ? 'Gardé sur ce téléphone.' : 'Enregistrement automatique.'}</p>
-        <button type="button" class="p" data-dj="submit">Remettre mon rapport</button></div>${history}</div>`;
+        <button type="button" class="p" data-dj="submit">Envoyer mon rapport</button></div>${history}</div>`;
   }
 
   function missing() {
@@ -130,13 +130,13 @@
   async function submit(btn) {
     const m = missing();
     if (m) { alert(m[0]); const el = document.querySelector('.dj [data-f="' + m[1] + '"]'); if (el) el.focus(); return; }
-    if (!confirm('Remettre ce rapport à l’administration ? Il ne sera plus modifiable.')) return;
+    if (!confirm('Envoyer ce rapport au responsable Commercial & Marketing ? Il ne sera plus modifiable.')) return;
     btn.disabled = true;
     const ok = await save(true);
     btn.disabled = false;
-    if (ok) { toast('Rapport remis'); redraw(); window.scrollTo(0, 0); }
+    if (ok) { toast('Rapport envoyé au responsable Commercial & Marketing'); redraw(); window.scrollTo(0, 0); }
   }
-  function copy(t) { navigator.clipboard.writeText(t).then(() => toast('Rapport copié'), () => alert('Copie impossible sur cet appareil.')); }
+  function copy(t) { navigator.clipboard.writeText(t).then(() => (typeof toast === 'function' ? toast : alert)('Rapport copié'), () => alert('Copie impossible sur cet appareil.')); }
 
   document.addEventListener('input', e => {
     const el = e.target;
@@ -188,5 +188,24 @@
   }
   document.addEventListener('change', e => { if (e.target.id === 'djDay') { A.day = e.target.value || todayK(); A.rows = null; A.at = Date.now(); renderAdmin(); loadAd(); } });
 
-  window.ADG_DAY = { html, adminHtml };
+  /* ---------- Bureau : le responsable Commercial & Marketing lit les rapports des managers ---------- */
+  let B = [];
+  // le Bureau n'expose pas les fonctions de l'application principale : échappement local
+  const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const kinshasa = () => new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  async function bureauHtml(day) {
+    day = day || kinshasa();
+    const r = await sb.rpc('bureau_manager_reports', { p_day: day });
+    if (r.error) throw r.error;
+    B = r.data || [];
+    const got = B.filter(x => x.submitted_at).length;
+    return `<p class="hello">Rapports des managers</p><div class="card"><span class="mu">Jour affiché</span><input type="date" id="djBDay" value="${h(day)}"><p class="mu" style="margin:6px 0 0">${got} rapport(s) reçu(s) sur ${B.length} manager(s).</p></div>` +
+      B.map((x, i) => x.submitted_at
+        ? `<div class="card"><h2>${h(x.full_name)}</h2><p class="mu" style="margin:0">Reçu à ${hm(x.submitted_at)}</p><p style="white-space:pre-line;overflow-wrap:anywhere">${h(text(x.day, x.data))}</p><button type="button" class="s" data-djb="${i}">Copier le rapport</button></div>`
+        : `<div class="card"><h2>${h(x.full_name)}</h2><p class="mu" style="margin:0">⏳ Pas encore de rapport.</p></div>`).join('');
+  }
+  document.addEventListener('change', e => { if (e.target.id === 'djBDay' && window.BU) window.BU.flt('rd', e.target.value); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-djb]'); if (b) { const x = B[+b.dataset.djb]; if (x) copy(text(x.day, x.data, x.full_name)); } });
+
+  window.ADG_DAY = { html, adminHtml, bureauHtml };
 })();
