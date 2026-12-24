@@ -1,10 +1,10 @@
 /* ADG Ambassadeurs — fonctions ajoutées (chargé avant le script principal ; n'utilise D, me, sb… qu'au moment des appels).
-   1) Le manager valide ses ambassadeurs ; l'administration voit leur nombre et leur identité enregistrée.
+   1) Le manager valide ses ambassadeurs ; la direction ADG voit leur nombre et leur identité enregistrée.
    2) Remise et reprise entre managers (nomination possible depuis une autre zone).
    3) QR code et lien de partage de l'application.
    Nécessite la migration sql/010_manager_valide_remise_reprise.sql (sans elle, seules les nominations directes sont impossibles : le reste de l'application fonctionne comme avant). */
 
-/* ---------- Administration : équipes des managers ---------- */
+/* ---------- La direction ADG : équipes des managers ---------- */
 function zonesOf(m) { const z = (D.mz || []).filter(x => x.manager_id === m.id).map(x => x.university_id); return z.length ? z : (m.university_id ? [m.university_id] : []); }
 function zoneName(id) { return ((Array.isArray(D.univ) && D.univ.find(u => u.id === id)) || {}).name || ''; }
 function zonesLabel(m) { return zonesOf(m).map(zoneName).sort((a, b) => a.localeCompare(b)).join(', '); }
@@ -34,7 +34,7 @@ function filterRows(q, sel) {
 const zoneSearch = (sel, ph, val, extra) => `<input type='search' placeholder='${ph}' aria-label='${ph}' value='${esc(val || '')}' oninput="${extra || ''}filterRows(this.value,'${sel}')">`;
 const noZoneFound = `<p class='mu noq' style='display:none'>Aucune zone ne correspond à la recherche.</p>`;
 
-/* ---------- Administration : les zones d'un manager (plusieurs possibles, un seul manager par zone) ---------- */
+/* ---------- La direction ADG : les zones d'un manager (plusieurs possibles, un seul manager par zone) ---------- */
 function pickZones(mid) {
   const m = (D.mgrs || []).find(x => x.id === mid); if (!m) return;
   const mine = zonesOf(m);
@@ -59,7 +59,7 @@ async function removeZone(mid, uid) {
   await setZones(mid, zonesOf(m).filter(z => z !== uid));
 }
 
-/* ---------- Administration : changer un ambassadeur de zone ---------- */
+/* ---------- La direction ADG : changer un ambassadeur de zone ---------- */
 function ambZoneCard() {
   const list = [...(D.ambs || [])].sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
   if (!list.length) return '';
@@ -82,7 +82,7 @@ async function saveAmbZone(id) {
   closeModal(); toast('Zone de l’ambassadeur mise à jour'); await refresh();
 }
 
-/* ---------- Administration : nommer un manager (direct s'il n'y en a pas, sinon remise et reprise) ---------- */
+/* ---------- La direction ADG : nommer un manager (direct s'il n'y en a pas, sinon remise et reprise) ---------- */
 function univMgrHtml(u, mgr) {
   const hv = (D.hand || []).find(x => x.university_id === u.id);
   const h = `<p style='margin:4px 0'><b>Manager :</b> ${mgr ? esc(mgr.full_name) + (zonesOf(mgr).length > 1 ? ` <button class='s' data-id='${mgr.id}' data-u='${u.id}' onclick='removeZone(this.dataset.id, this.dataset.u)'>Retirer de cette zone</button>` : ` <button class='s' data-id='${mgr.id}' onclick='unsetMgr(this.dataset.id)'>Retirer</button>`) : `<span class='mu'>Aucun</span>`}</p>`;
@@ -121,14 +121,14 @@ function handoverMgrHtml() {
   const out = hs.find(h => h.outgoing_id === me.id && (h.status === 'pending' || h.status === 'handed'));
   const got = hs.find(h => h.incoming_id === me.id && h.status === 'done' && h.done_at && Date.now() - new Date(h.done_at).getTime() < 30 * 86400000);
   let x = '';
-  if (out && out.status === 'pending') x += `<div class='card' style='border-color:var(--ac)'><h2>🔁 Remise et reprise</h2><p style='margin:0 0 8px'>L'administration a désigné <b>${esc(out.incoming_name)}</b> pour vous succéder comme manager de <b>${esc(out.university_name)}</b>. Laissez-lui une note de passation, puis confirmez la remise.</p><p class='mu' style='margin:0 0 8px'><small>Votre successeur reprendra l'équipe, ses ventes, ses objectifs et l'historique des consignes. Vos gains, paiements, dettes, numéro mobile money et notifications restent privés. Vous redeviendrez ambassadeur.</small></p><textarea id='hnote' rows='3' maxlength='1000' placeholder='Note de passation (optionnel) : ambassadeurs à suivre, points importants…'></textarea><p class='err' id='herr'></p><button class='p' data-id='${out.id}' onclick='giveHandover(this.dataset.id)'>Confirmer la remise</button></div>`;
+  if (out && out.status === 'pending') x += `<div class='card' style='border-color:var(--ac)'><h2>🔁 Remise et reprise</h2><p style='margin:0 0 8px'>La direction ADG a désigné <b>${esc(out.incoming_name)}</b> pour vous succéder comme manager de <b>${esc(out.university_name)}</b>. Laissez-lui une note de passation, puis confirmez la remise.</p><p class='mu' style='margin:0 0 8px'><small>Votre successeur reprendra l'équipe, ses ventes, ses objectifs et l'historique des consignes. Vos gains, paiements, dettes, numéro mobile money et notifications restent privés. Vous redeviendrez ambassadeur.</small></p><textarea id='hnote' rows='3' maxlength='1000' placeholder='Note de passation (optionnel) : ambassadeurs à suivre, points importants…'></textarea><p class='err' id='herr'></p><button class='p' data-id='${out.id}' onclick='giveHandover(this.dataset.id)'>Confirmer la remise</button></div>`;
   if (out && out.status === 'handed') x += `<div class='card'><h2>🔁 Remise faite</h2><p style='margin:0'>En attente de la reprise par <b>${esc(out.incoming_name)}</b>. Vous restez manager jusque-là.</p></div>`;
   if (got) x += `<div class='card'><h2>🔁 Passation de ${esc(got.outgoing_name)}</h2><p style='margin:0;white-space:pre-line'>${got.note ? esc(got.note) : `<span class='mu'>Aucune note de passation.</span>`}</p></div>`;
   return x;
 }
 function handoverAmbHtml() {
   const h = (D.hand || [])[0]; if (!h) return '';
-  if (h.status === 'pending') return `<div class='card' style='border-color:var(--ac)'><h2>🔁 Vous allez devenir manager</h2><p style='margin:0'>L'administration vous a désigné(e) pour succéder à <b>${esc(h.outgoing_name)}</b> comme manager de <b>${esc(h.university_name)}</b>. Vous serez prévenu(e) dès que la remise sera faite.</p></div>`;
+  if (h.status === 'pending') return `<div class='card' style='border-color:var(--ac)'><h2>🔁 Vous allez devenir manager</h2><p style='margin:0'>La direction ADG vous a désigné(e) pour succéder à <b>${esc(h.outgoing_name)}</b> comme manager de <b>${esc(h.university_name)}</b>. Vous serez prévenu(e) dès que la remise sera faite.</p></div>`;
   return `<div class='card' style='border-color:var(--ac)'><h2>🔁 Reprise de ${esc(h.university_name)}</h2><p style='margin:0 0 6px'><b>${esc(h.outgoing_name)}</b> vous a fait la remise.</p>${h.note ? `<div class='box'><small>Note de passation</small><span style='white-space:pre-line'>${esc(h.note)}</span></div>` : ''}<p class='mu' style='margin:0 0 8px'><small>En reprenant, vous devenez manager : vous validez les nouveaux ambassadeurs et suivez l'équipe, ses ventes et ses objectifs. Vos données personnelles restent privées.</small></p><p class='err' id='herr'></p><button class='p' data-id='${h.id}' onclick='takeHandover(this.dataset.id)'>Reprendre la gestion</button></div>`;
 }
 async function giveHandover(id) {
