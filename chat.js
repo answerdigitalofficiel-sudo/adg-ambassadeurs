@@ -100,7 +100,8 @@
   function onKey(e) { if (e.target.id === 'chIn' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); } }
 
   /* ---------- Données ---------- */
-  async function loadDir() { const r = await SB().rpc('chat_directory'); S.dir = r.data || []; S.by = {}; S.dir.forEach(p => { S.by[p.id] = p; }); }
+  async function loadDir() { const r = await SB().rpc('chat_directory'); S.dir = r.data || []; S.by = {}; S.dir.forEach(p => { S.by[p.id] = p; });
+    const u = ME(); if (u && u.role === 'manager') { const z = await SB().from('manager_zones').select('university_id').eq('manager_id', u.id); if (z.data) S.zones = z.data.map(x => x.university_id); } }
   async function loadUnivs() { const r = await SB().from('universities').select('id,name'); S.univs = {}; (r.data || []).forEach(u => { S.univs[u.id] = u.name; }); }
   async function loadMsgs() {
     const [r, b] = await Promise.all([SB().from('chat_messages').select('*').order('created_at', { ascending: false }).limit(500), SB().rpc('chat_bureau_posts')]);
@@ -132,7 +133,8 @@
   }
   function convs() {
     const u = ME(), out = [];
-    if (u.university_id && u.role !== 'admin') out.push({ type: 'g', id: u.university_id, key: 'g:' + u.university_id, name: '👥 Équipe ' + (S.univs[u.university_id] || ''), sub: 'Discussion de groupe', cat: [0, ''] });
+    const zs = u.role === 'admin' ? [] : (u.role === 'manager' && S.zones && S.zones.length ? S.zones : (u.university_id ? [u.university_id] : []));
+    zs.forEach(z => out.push({ type: 'g', id: z, key: 'g:' + z, name: '👥 Équipe ' + (S.univs[z] || ''), sub: 'Discussion de groupe', cat: [0, ''] }));
     S.dir.forEach(p => { out.push({ type: 'u', id: p.id, key: 'u:' + p.id, name: p.full_name, sub: poste(p) + (p.role !== 'admin' && p.university_name ? ' · ' + p.university_name : ''), cat: catOf(p) }); });
     return out;
   }
@@ -160,7 +162,7 @@
   /* ---------- Conversation ---------- */
   function openConv(type, id) {
     const key = (type === 'g' ? 'g:' : 'u:') + id, p = type === 'u' ? S.by[id] : null;
-    S.cur = { type, id, key, canWrite: type === 'g' || !p || p.can_write !== false, name: type === 'g' ? 'Équipe ' + (S.univs[id] || '') : (p ? p.full_name : 'Contact'), sub: type === 'g' ? (S.dir.filter(x => x.same_team && x.role !== 'admin').length + 1) + ' membres' : (p ? poste(p) + (p.role !== 'admin' && p.university_name ? ' · ' + p.university_name : '') : '') };
+    S.cur = { type, id, key, canWrite: type === 'g' || !p || p.can_write !== false, name: type === 'g' ? 'Équipe ' + (S.univs[id] || '') : (p ? p.full_name : 'Contact'), sub: type === 'g' ? (S.dir.filter(x => x.same_team && x.role !== 'admin' && (ME().role !== 'manager' || x.university_id === id)).length + 1) + ' membres' : (p ? poste(p) + (p.role !== 'admin' && p.university_name ? ' · ' + p.university_name : '') : '') };
     S.view = 'thread';
     $q('#chBack').style.visibility = 'visible'; $q('#chTitle').textContent = S.cur.name; $q('#chSub').textContent = S.cur.sub;
     try { const old = $q('#chCall'); if (old) old.remove(); if (S.cur.type === 'u' && window.ADG_CALL) { const cb = document.createElement('button'); cb.id = 'chCall'; cb.type = 'button'; cb.textContent = '📞'; cb.title = 'Appeler (audio, sans enregistrement)'; cb.setAttribute('aria-label', 'Appeler'); cb.style.cssText = 'margin-left:8px;border:0;background:none;font-size:20px;width:auto;padding:0 6px;cursor:pointer;box-shadow:none'; cb.onclick = function () { ADG_CALL.call({ profile: S.cur.id, label: S.cur.name }); }; $q('#chTitle').insertAdjacentElement('afterend', cb); } } catch (e) { /* appel facultatif */ }
