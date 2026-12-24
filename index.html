@@ -926,7 +926,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.classList.add('off'); setTimeout(() => s.remove(), 500); } }, 900));
 </script>
-<script src="onboarding.js?v=1"></script>
+<script src="onboarding.js?v=2"></script>
 <script src="reunion.js?v=3"></script>
 <script src="bureau-inbox.js?v=2"></script>
 <script src="journal.js?v=1"></script>
