@@ -128,7 +128,7 @@
       const picker = r === 'manager' ? `<select style='margin:0 0 8px' onchange="ADG_SUIVI.amb(this.value)"><option value=''>Toute mon équipe (${all.length})</option>${all.map(p => `<option value='${p.id}' ${one === p ? 'selected' : ''}>${h(p.name)}</option>`).join('')}</select>` : '';
       body = picker + detail(x, one ? [one] : all) + (r === 'manager' && !one ? ambList(x, all) : '');
     }
-    const note = `<p class='mu' style='margin:8px 0 0'><small>Jour : le target affiché ce jour-là. Semaine et période : la part du target mensuel selon les jours de travail (lundi au samedi). Seules les ventes validées comptent.</small></p>`;
+    const note = `<p class='mu' style='margin:8px 0 0'><small>Jour : le target affiché ce jour-là. Semaine et période : la part du target mensuel selon les jours de travail (lundi au samedi). Seules les ventes validées comptent.</small></p><p style='margin:8px 0 0;padding:8px;border:1px solid var(--bd);border-radius:8px'><small>🔁 <b>Réabonnements</b> : ils comptent pour l’ambassadeur <b>et pour son manager</b> pendant les 3 mois qui suivent le premier paiement, si le client se réabonne chaque mois sans en sauter. S’il saute un mois, ni l’ambassadeur ni le manager ne reçoivent quoi que ce soit, même s’il revient ensuite.</small></p>`;
     return `<div class='card' id='suivi'>${title}${waiting}${nav}${body}${note}</div>`;
   }
 
