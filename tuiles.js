@@ -76,7 +76,7 @@
     'body.mk-on header .mk-bell{display:block;font-size:20px;padding:8px 14px}' +
     'body.mk-on #chFab,body.mk-on #rmFab,body.mk-on #admBack,body.mk-on #adgBell{display:none!important}' +
     'body.mk-on main{padding-bottom:28px}' +
-    'body.mk-on.mk-home main>:not(#mk),body.mk-on .mk-hide{position:fixed!important;left:-200vw!important;top:0!important;width:calc(100vw - 28px)!important;visibility:hidden!important;pointer-events:none!important}' +
+    'body.mk-on.mk-home main>:not(#mk):not(#alj),body.mk-on .mk-hide{position:fixed!important;left:-200vw!important;top:0!important;width:calc(100vw - 28px)!important;visibility:hidden!important;pointer-events:none!important}' +
     '}' +
     '#mk{margin:-14px -14px 0}' +
     '#mk .mk-band{background:var(--nv);padding:14px 14px 34px}' +
