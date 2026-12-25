@@ -132,7 +132,7 @@ document.addEventListener('click', e => { const d = document.getElementById('bdr
 async function render() {
   $('#app').innerHTML = `<header><div class="brand">${LOGO(34)}<div><b>ADG Bureau</b><small>by Answer Digital</small></div></div><div><span class="who">${esc(me.full_name)} · ${esc(ROLE[me.bureau_role])}</span><button id="bmenu" class="burger" aria-label="Menu" onclick="BU.menu()">☰</button></div></header><main id="bm"></main>`;
   renderNav(); const m = $('#bm'); m.innerHTML = '<p class="mu">Chargement…</p>';
-  try { m.innerHTML = await ({ home: tHome, site: tSite, org: tOrg, com: tCom, mrep: () => ADG_DAY.bureauHtml(flt.rd), day: () => ADG_DAY.html(), obj: () => ADG_SUIVI.bureauHtml(), sal: () => ADG_SALV.bureauHtml(), fin: tFin, cli: tCli2, suivi: tSuivi, msg: tMsg, dos: tDos }[tab])(); } catch (e) { m.innerHTML = `<div class="card"><p class="err">${esc(errT(e))}</p></div>`; }
+  try { m.innerHTML = await ({ home: async () => (me.bureau_role === 'ceo' ? await ADG_ALERT.bureauHtml() : '') + await tHome(), site: tSite, org: tOrg, com: tCom, mrep: () => ADG_DAY.bureauHtml(flt.rd), day: () => ADG_DAY.html(), obj: () => ADG_SUIVI.bureauHtml(), sal: () => ADG_SALV.bureauHtml(), fin: tFin, cli: tCli2, suivi: tSuivi, msg: tMsg, dos: tDos }[tab])(); } catch (e) { m.innerHTML = `<div class="card"><p class="err">${esc(errT(e))}</p></div>`; }
   const ml = $('#ml'); if (ml) ml.scrollTop = ml.scrollHeight;
 }
 const person = id => dir.find(p => p.id === id);
