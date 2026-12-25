@@ -110,7 +110,7 @@ function tabsList() {
   if (hasKind('commercial')) t.push(['com', '📈 Commercial']);
   if (me.bureau_role === 'dept_head' && myKind() === 'commercial') t.push(['day', '🗓️ Ma journée'], ['mrep', '📑 Rapports'], ['obj', '🎯 Targets']);
   if (isDir() || myKind() === 'commercial') t.push(['suivi', '📊 Suivi']);
-  if (me.bureau_role === 'dept_head' && myKind() === 'finance') t.push(['sal', '💵 Targets et salaires']);
+  if (me.bureau_role === 'ceo' || (me.bureau_role === 'dept_head' && myKind() === 'finance')) t.push(['sal', '💵 Targets et salaires']);
   if (hasKind('finance')) t.push(['fin', '💰 Finances']);
   if (hasKind('clientele')) t.push(['cli', '🎟 Clientèle' + (openTk ? `<span class='bd'>${openTk}</span>` : '')]);
   const u = unreadCount(); t.push(['msg', '💬 Messagerie' + (u ? `<span class="bd">${u}</span>` : '')], ['dos', '🗂 Dossiers']);
