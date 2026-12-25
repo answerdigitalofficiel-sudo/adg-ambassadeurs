@@ -108,7 +108,7 @@ function tabsList() {
   if (isDir()) t.push(['org', '🏛 Organisation']);
   if (me.bureau_role === 'ceo') t.push(['site', '🌐 Site web']);
   if (hasKind('commercial')) t.push(['com', '📈 Commercial']);
-  if (me.bureau_role === 'dept_head' && myKind() === 'commercial') t.push(['day', '🗓️ Ma journée'], ['mrep', '📑 Rapports']);
+  if (me.bureau_role === 'dept_head' && myKind() === 'commercial') t.push(['day', '🗓️ Ma journée'], ['mrep', '📑 Rapports'], ['obj', '🎯 Targets']);
   if (isDir() || myKind() === 'commercial') t.push(['suivi', '📊 Suivi']);
   if (hasKind('finance')) t.push(['fin', '💰 Finances']);
   if (hasKind('clientele')) t.push(['cli', '🎟 Clientèle' + (openTk ? `<span class='bd'>${openTk}</span>` : '')]);
@@ -131,7 +131,7 @@ document.addEventListener('click', e => { const d = document.getElementById('bdr
 async function render() {
   $('#app').innerHTML = `<header><div class="brand">${LOGO(34)}<div><b>ADG Bureau</b><small>by Answer Digital</small></div></div><div><span class="who">${esc(me.full_name)} · ${esc(ROLE[me.bureau_role])}</span><button id="bmenu" class="burger" aria-label="Menu" onclick="BU.menu()">☰</button></div></header><main id="bm"></main>`;
   renderNav(); const m = $('#bm'); m.innerHTML = '<p class="mu">Chargement…</p>';
-  try { m.innerHTML = await ({ home: tHome, site: tSite, org: tOrg, com: tCom, mrep: () => ADG_DAY.bureauHtml(flt.rd), day: () => ADG_DAY.html(), fin: tFin, cli: tCli2, suivi: tSuivi, msg: tMsg, dos: tDos }[tab])(); } catch (e) { m.innerHTML = `<div class="card"><p class="err">${esc(errT(e))}</p></div>`; }
+  try { m.innerHTML = await ({ home: tHome, site: tSite, org: tOrg, com: tCom, mrep: () => ADG_DAY.bureauHtml(flt.rd), day: () => ADG_DAY.html(), obj: () => ADG_SUIVI.bureauHtml(), fin: tFin, cli: tCli2, suivi: tSuivi, msg: tMsg, dos: tDos }[tab])(); } catch (e) { m.innerHTML = `<div class="card"><p class="err">${esc(errT(e))}</p></div>`; }
   const ml = $('#ml'); if (ml) ml.scrollTop = ml.scrollHeight;
 }
 const person = id => dir.find(p => p.id === id);
