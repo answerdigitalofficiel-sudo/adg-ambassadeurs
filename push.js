@@ -44,6 +44,7 @@
       var k = await c.rpc('push_public_key'); if (k.error || !k.data) throw new Error('Clé indisponible.');
       sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(k.data) });
     }
+    set('adg-push-off', '');
     var j = sub.toJSON(), s = await c.rpc('push_save', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_pattern: get(K.pat, 'standard') });
     if (s.error) throw new Error(s.error.message);
     return sub;
@@ -120,7 +121,7 @@
     $('pk_tone').onchange = function () { set(K.tone, this.value); tone(this.value); };
     $('pk_play').onclick = function () { tone($('pk_tone').value); };
     if ($('pk_on')) $('pk_on').onclick = async function () { er(''); try { await subscribe(); d.remove(); panel(); } catch (e) { er(e.message); } };
-    if ($('pk_off')) $('pk_off').onclick = async function () { await unsubscribe(); d.remove(); panel(); };
+    if ($('pk_off')) $('pk_off').onclick = async function () { set('adg-push-off', '1'); await unsubscribe(); d.remove(); panel(); };
     $('pk_test').onclick = async function () {
       er(''); try {
         if (Notification.permission !== 'granted') throw new Error('Activez d\'abord les notifications.');
@@ -143,9 +144,13 @@
     bell();
     if (lastUid === u.id) return; lastUid = u.id;
     if (NAT()) { try { AdgNative.requestToken(); } catch (e) { /* ok */ } return; }
+    /* À chaque ouverture : tant que les notifications ne sont pas actives sur cet appareil, on les demande. */
     state().then(function (s) {
       if (s === 'actif') subscribe().catch(function () { /* silencieux */ });
-      else if (s === 'inactif' && Notification.permission === 'default' && !get('adg-push-asked', '')) { set('adg-push-asked', '1'); setTimeout(panel, 2500); }
+      else if (s === 'inactif' && !get('adg-push-off', '')) {
+        if (Notification.permission === 'granted') subscribe().catch(function () { setTimeout(panel, 2500); });
+        else setTimeout(panel, 2500);
+      } else if (s === 'refuse' && get('adg-push-refus', '') !== new Date().toDateString()) { set('adg-push-refus', new Date().toDateString()); setTimeout(panel, 2500); }
     });
   }
   window.ADG_PUSH = { open: panel, tone: tone };
