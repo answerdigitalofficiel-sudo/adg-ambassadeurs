@@ -346,7 +346,7 @@ function renderAmb() {
     <p class="mu" style="margin:6px 0">Donnez ce code à vos clients : ils le saisissent au moment de payer et la vente vous est attribuée automatiquement.</p>
     <button class="s" onclick="navigator.clipboard.writeText('${esc(me.referral_code)}');toast('Code copié')">Copier le code</button></div>
     <canvas id="c1" height="1" style="display:none"></canvas>
-    <div class="card"><h2>Notifications</h2>${D.notifs.length ? D.notifs.map(n => `<div class="row"><div>${esc(n.message)}<br><small>${fmtD(n.created_at)}</small></div></div>`).join('') : '<p class="mu">Rien pour le moment.</p>'}</div>`;
+    <div class="card"><h2>Notifications</h2>${D.notifs.length ? D.notifs.map(n => `<div class="row"${n.read ? '' : ' data-nl="1"'}><div>${esc(n.message)}<br><small>${fmtD(n.created_at)}</small></div></div>`).join('') : '<p class="mu">Rien pour le moment.</p>'}</div>`;
   if (tab === 'bur' && window.ADG_BI) body = ADG_BI.html();
   if (tab === 'goals') body = goalsHtml() + (me.is_chief && D.team ? '<div class="sec">👑 Objectifs de mon équipe</div>' + teamGoalsHtml(D.team) : '');
   if (tab === 'clients') body = `<div class="card"><h2>Mes clients (${D.sales.length})</h2>${D.sales.length ? D.sales.map(s => `<div class="row"><div><b>${esc(s.client_name)}</b> ${tag(s.status)}<br><small>${esc(s.apps?.name || '—')} · ${fmtD(s.created_at)}</small></div><b></b></div>`).join('') : '<p class="mu">Aucun client pour l\'instant.</p>'}</div>`;
@@ -719,7 +719,7 @@ function renderMgr() {
       ${active.length ? `<table><tr><th>Ambassadeur</th><th>Ventes</th></tr>${active.map(a => { const s = memberStats(a, D.sales, D.led); return `<tr><td>${esc(a.full_name)} ${a.is_chief ? '👑' : ''}</td><td>${s.today}</td></tr>`; }).join('')}</table>` : '<p class="mu">Aucun ambassadeur actif.</p>'}
       </div>
     <canvas id="c1" height="1" style="display:none"></canvas>
-    <div class="card"><h2>Notifications</h2>${D.notifs.length ? D.notifs.map(n => `<div class="row"><div>${esc(n.message)}<br><small>${fmtD(n.created_at)}</small></div></div>`).join('') : '<p class="mu">Rien pour le moment.</p>'}</div>`;
+    <div class="card"><h2>Notifications</h2>${D.notifs.length ? D.notifs.map(n => `<div class="row"${n.read ? '' : ' data-nl="1"'}><div>${esc(n.message)}<br><small>${fmtD(n.created_at)}</small></div></div>`).join('') : '<p class="mu">Rien pour le moment.</p>'}</div>`;
   if (tab === 'team') {
     const p1 = team.filter(a => a.stage === 'pending'), p2 = team.filter(a => a.stage === 'review'), rest = team.filter(a => a.stage !== 'pending' && a.stage !== 'review');
     const row = (a, btns) => `<div class="row"><div><b>${esc(a.full_name)}</b><br><small>${D.zones.length > 1 ? esc((D.zones.find(z => z.id === a.university_id) || {}).name || '') + ' · ' : ''}<a href="${wa(a.phone)}" target="_blank">${esc(a.phone)}</a> · ${fmtD(a.created_at)}${a.momo_number ? ' · ' + esc(a.momo_network || '') + ' ' + esc(a.momo_number) : ''}</small></div><div class="acts">${btns}</div></div>`;
@@ -939,13 +939,13 @@ boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.class
 <script src="appel.js?v=6"></script>
 <script src="periodes.js?v=3"></script>
 <script src="suivi.js?v=3"></script>
-<script src="alertes.js?v=1"></script>
+<script src="alertes.js?v=2"></script>
 <script src="push.js?v=4"></script>
 <script src="coach.js?v=3"></script>
 <script src="remuneration.js?v=3"></script>
 <script src="terrain.js?v=7"></script>
 <script src="carnet.js?v=1"></script>
 <script src="journee.js?v=3"></script>
-<script src="tuiles.js?v=9"></script>
+<script src="tuiles.js?v=10"></script>
 </body>
 </html>
