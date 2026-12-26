@@ -1,12 +1,14 @@
-/* Tuile RH : managers et ambassadeurs classés par équipe. L'accès est contrôlé par la base (bureau_rh_equipes). */
+/* Tuile RH : managers et ambassadeurs classés par équipe. L'accès est contrôlé par la base (bureau_rh_equipes).
+   bureau.js est isolé : seuls window.sb et window.BU_ME sont accessibles d'ici. */
 (function () {
   var data = null, busy = false, denied = null, q = '', last = 0, card = null;
   var ST = { active: 'Actif', approved: 'Validé, à activer', submitted: 'Soumis à la direction', review: 'Dossier à vérifier', kyc: 'Dossier à envoyer', pending: 'Inscription à valider' };
   var RANK = ['active', 'approved', 'submitted', 'review', 'kyc', 'pending'];
-  var rank = function (s) { var i = RANK.indexOf(s); return i < 0 ? RANK.length : i; };
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function rank(s) { var i = RANK.indexOf(s); return i < 0 ? RANK.length : i; }
   function line(p, n) {
     var st = p.actif === false ? 'Bloqué' : ST[p.stage] || p.stage || '';
-    return '<div class="row"><div><b>' + n + '. ' + esc(p.nom || 'Sans nom') + (p.chef ? ' ⭐' : '') + '</b><br><small>' + esc(st) + (p.univ ? ' · ' + esc(p.univ) : '') + (p.tel ? ' · <a href="' + wa(p.tel) + '" target="_blank">' + esc(p.tel) + '</a>' : '') + '</small></div></div>';
+    return '<div class="row"><div><b>' + n + '. ' + esc(p.nom || 'Sans nom') + (p.chef ? ' ⭐' : '') + '</b><br><small>' + esc(st) + (p.univ ? ' · ' + esc(p.univ) : '') + (p.tel ? ' · <a href="https://wa.me/' + String(p.tel).replace(/\D/g, '') + '" target="_blank">' + esc(p.tel) + '</a>' : '') + '</small></div></div>';
   }
   function sortAmb(a, b) { return (b.chef ? 1 : 0) - (a.chef ? 1 : 0) || rank(a.stage) - rank(b.stage) || String(a.nom).localeCompare(String(b.nom), 'fr'); }
   function list() {
@@ -33,20 +35,24 @@
     input.value = q;
     input.oninput = function () { q = input.value; box.innerHTML = list(); };
   }
+  /* La page d'accueil du Bureau est celle qui commence par « Bonjour » */
+  function home() {
+    var hello = document.querySelector('main#bm .hello');
+    return hello && /^Bonjour/.test(hello.textContent) ? hello.closest('main') : null;
+  }
   async function tick() {
-    if (typeof me === 'undefined' || !me || denied === me.id || typeof tab === 'undefined' || tab !== 'home') return;
-    var main = document.querySelector('main');
-    if (!main || busy) return;
+    var me = window.BU_ME && window.BU_ME();
+    if (!me || !window.sb || denied === me.id || busy || !home()) return;
     if (!data || Date.now() - last > 120000) {
       busy = true;
-      var r = await sb.rpc('bureau_rh_equipes');
+      var r = await window.sb.rpc('bureau_rh_equipes');
       busy = false;
       if (r.error) { if (/réservé/.test(r.error.message)) denied = me.id; return; }
       last = Date.now(); data = r.data || [];
       if (card) card.remove();
       render();
-      main = document.querySelector('main');
     }
+    var main = home();
     if (main && card && !main.contains(card)) main.appendChild(card);
   }
   setInterval(function () { tick().catch(function () { busy = false; }); }, 1000);
