@@ -196,7 +196,7 @@
         var m = /(\d+)\s*%/.exec(el.textContent), r = /(\d+)\s*\/\s*(\d+)/.exec(el.textContent);
         value = m ? m[1] + '%' : r && +r[2] ? Math.round(r[1] / r[2] * 100) + '%' : '';
       } else if (/^Notifications/i.test(title)) {
-        var n = el.querySelectorAll('.row').length; badge = n ? String(n) : ''; title = 'Mes notifications';
+        var n = el.querySelectorAll('[data-nl]').length; badge = n ? String(n) : ''; title = 'Mes notifications';
       }
       var id = 'b:' + title;
       seen[id] = (seen[id] || 0) + 1;
@@ -400,6 +400,15 @@
     main.insertBefore(b, main.firstChild);
   }
 
+  /* Ouvrir « Mes notifications » les marque comme lues : la pastille disparaît. */
+  function lireNotifs(el) {
+    var neuves = el.querySelectorAll('[data-nl]');
+    if (!neuves.length || typeof sb === 'undefined' || typeof me === 'undefined' || !me) return;
+    Array.prototype.forEach.call(neuves, function (x) { x.removeAttribute('data-nl'); });
+    if (typeof D !== 'undefined' && D && D.notifs) D.notifs.forEach(function (n) { n.read = true; });
+    sb.from('notifications').update({ read: true }).eq('ambassador_id', me.id).eq('read', false).then(function () {});
+  }
+
   function bell() {
     var right = app.querySelector('header > div:last-child');
     if (!right || right.querySelector('.mk-bell')) return;
@@ -455,6 +464,7 @@
       remember();
       backButton(main, true);
       isolate(main, target);
+      if (/^b:Mes notifications/.test(open || '')) lireNotifs(target);
       return;
     }
 
