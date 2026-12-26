@@ -146,7 +146,14 @@ async function tHome() {
   if (sys.length) h += `<div class="card"><h2>📨 Message de la direction</h2>${sys.map(m => `<p style="white-space:pre-line;margin:0 0 10px">${esc(m.body)}</p>`).join('')}</div>`;
   if (!isDir()) h += `<div class="card"><h2>👥 Mon équipe (${team.length})</h2>${team.map(p => `<div class="row"><div><b>${esc(p.full_name)}</b> ${p.bureau_role === 'dept_head' ? '<span class="tag t-validated">Responsable</span>' : ''}<br><small>${esc(p.email)} · <a href="${wa(p.phone)}" target="_blank">${esc(p.phone)}</a></small></div>${p.id !== me.id ? `<button class="s" onclick="BU.openDm('${p.id}')">💬</button>` : ''}</div>`).join('')}</div>`;
   else h += `<div class="card"><h2>Raccourcis</h2><div class="acts"><button class="s" onclick="BU.go('org')">🏛 Organiser l\u2019entreprise</button><button class="s" onclick="BU.go('msg')">💬 Messagerie</button></div></div>`;
+  if (me.bureau_role === 'dept_head' && myKind() === 'commercial') h += await mgrDirectory();
   return h;
+}
+
+async function mgrDirectory() {
+  let L;
+  try { L = await rpc('bureau_managers_directory') || []; } catch (e) { return `<div class="card"><h2>🧑‍💼 Mes managers</h2><p class="err">${esc(errT(e))}</p></div>`; }
+  return `<div class="card"><h2>🧑‍💼 Mes managers (${L.length})</h2>${L.map(m => `<div class="row"><div><b>${esc(m.full_name)}</b>${m.active ? '' : ' <small class="down">(suspendu)</small>'}<br><small>📞 <a href="${wa(m.phone)}" target="_blank">${esc(m.phone || '—')}</a></small><br><small>✉️ ${m.email ? `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>` : '—'}</small><br><small>🏫 ${esc(m.zones || 'Sans zone')}</small><br><small class="mu">${m.team_size} ambassadeur${m.team_size > 1 ? 's' : ''} actif${m.team_size > 1 ? 's' : ''} · inscrit le ${fmtD(m.created_at)}</small></div></div>`).join('') || '<p class="mu">Aucun manager.</p>'}</div>`;
 }
 
 /* ================= ORGANISATION (direction) ================= */
