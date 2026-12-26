@@ -161,8 +161,8 @@ async function tOrg() {
   const { data: members } = await sb.from('bureau_members').select('*').order('created_at');
   const ms = members || [], base = location.origin + location.pathname;
   const link = t => base + '?invite=' + t;
-  const row = m => `<div class="row" style="align-items:flex-start"><div><b>${esc(m.full_name)}</b> <span class="tag ${m.status === 'active' ? 't-validated' : m.status === 'invited' ? 't-pending' : 't-rejected'}">${m.status === 'active' ? 'Actif' : m.status === 'invited' ? 'Invité' : 'Suspendu'}</span> <small>${esc(ROLE[m.bureau_role])}</small><br><small>${esc(m.email)} ${esc(m.phone)}</small>
-    <div class="acts">${m.status === 'invited' ? `<button class="ok" onclick="BU.copyLink('${m.invite_token}')">🔗 Copier le lien</button><a class="s btn" target="_blank" href="https://wa.me/${String(m.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent('Bienvenue chez Answer Digital. Voici votre lien pour créer votre compte ADG Bureau : ' + link(m.invite_token))}">WhatsApp</a><button class="s" onclick="BU.newLink('${m.id}')">Nouveau lien</button>` : ''}
+  const row = m => `<div class="row" style="align-items:flex-start"><div><b>${esc(m.full_name)}</b> <span class="tag ${m.status === 'active' ? 't-validated' : m.status === 'invited' ? 't-pending' : 't-rejected'}">${m.status === 'active' ? 'Actif' : m.status === 'invited' ? 'Invité' : m.user_id ? 'Suspendu' : 'Invitation suspendue'}</span> <small>${esc(ROLE[m.bureau_role])}</small><br><small>${esc(m.email)} ${esc(m.phone)}</small>
+    <div class="acts">${m.status === 'invited' ? `<button class="ok" onclick="BU.copyLink('${m.invite_token}')">🔗 Copier le lien</button><a class="s btn" target="_blank" href="https://wa.me/${String(m.phone || '').replace(/\D/g, '')}?text=${encodeURIComponent('Bienvenue chez Answer Digital. Voici votre lien pour créer votre compte ADG Bureau : ' + link(m.invite_token))}">WhatsApp</a><button class="s" onclick="BU.newLink('${m.id}')">Nouveau lien</button><button class="ko" onclick="BU.holdInvite('${m.id}',true)">Suspendre l\u2019invitation</button>` : ''}${m.status === 'suspended' && !m.user_id && m.invite_token ? `<button class="ok" onclick="BU.holdInvite('${m.id}',false)">Réactiver l\u2019invitation</button>` : ''}
     ${m.status !== 'invited' && m.user_id ? `<button class="s" onclick="BU.viewDoc('${m.id}')">Dossier</button>${m.user_id !== me.user_id ? `<button class="${m.status === 'active' ? 'ko' : 'ok'}" onclick="BU.setStatus('${m.id}','${m.status === 'active' ? 'suspended' : 'active'}')">${m.status === 'active' ? 'Suspendre' : 'Réactiver'}</button>` : ''}` : ''}</div></div></div>`;
   const dsel = `<select id="vD">${depts.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select>`;
   window.__ms = ms;
@@ -175,11 +175,19 @@ async function tOrg() {
   <div id="vDW">${depts.length ? dsel : '<p class="err">Créez d\u2019abord un département.</p>'}</div>
   <input id="vN" placeholder="Nom complet *" required><input id="vE" type="email" placeholder="Email (si connu)"><input id="vP" type="tel" placeholder="Téléphone (si connu)"><input id="vA" placeholder="Adresse (si connue)"><button class="p">Générer le lien d\u2019invitation</button></form><div id="vOut"></div></div>
   <div class="card"><h2>🏛 Direction générale ADG</h2>${ms.filter(m => m.bureau_role === 'ceo' || m.bureau_role === 'assistant').map(row).join('') || '<p class="mu">Personne.</p>'}</div>
-  ${depts.map(d => `<div class="card"><h2>${esc(d.name)} <small class="mu">${esc(KIND[d.kind])}</small></h2>${ms.filter(m => m.department_id === d.id).sort((a, b) => (a.bureau_role === 'dept_head' ? 0 : 1) - (b.bureau_role === 'dept_head' ? 0 : 1)).map(row).join('') || '<p class="mu">Aucun membre pour le moment.</p>'}</div>`).join('')}`;
+  ${depts.map(d => `<div class="card"><h2>${esc(d.name)} <small class="mu">${esc(KIND[d.kind])}</small></h2>${ms.filter(m => m.department_id === d.id).sort((a, b) => (a.bureau_role === 'dept_head' ? 0 : 1) - (b.bureau_role === 'dept_head' ? 0 : 1)).map(row).join('') || '<p class="mu">Aucun membre pour le moment.</p>'}<div class="acts"><button class="ko" data-d="${d.id}" onclick="BU.delDept(this.dataset.d)">🗑 Supprimer ce département</button></div></div>`).join('')}`;
 }
 async function addDept(e) { e.preventDefault(); act(async () => { await rpc('bureau_create_department', { p_name: $('#dN').value, p_kind: $('#dK').value }); await loadBase(); render(); }, 'Département créé'); }
 async function stdDepts() {
   act(async () => { for (const [n, k] of [['Commercial & Marketing', 'commercial'], ['Administratif & Financier', 'finance'], ['Clientèle & Assistance', 'clientele']]) if (!depts.some(d => d.kind === k)) await rpc('bureau_create_department', { p_name: n, p_kind: k }); await loadBase(); render(); }, 'Départements créés');
+}
+async function delDept(id) {
+  const d = depts.find(x => x.id === id); if (!d || !confirm('Supprimer le département « ' + d.name + ' » ? Ses invitations en attente et ses messages de groupe seront effacés.')) return;
+  act(async () => { await rpc('bureau_delete_department', { p_id: id }); await loadBase(); render(); }, 'Département supprimé');
+}
+async function holdInvite(id, on) {
+  if (on && !confirm('Suspendre cette invitation ? Le lien ne fonctionnera plus jusqu\u2019à la réactivation.')) return;
+  act(async () => { await rpc('bureau_suspend_invite', { p_member: id, p_suspend: on }); await loadBase(); render(); }, on ? 'Invitation suspendue' : 'Invitation réactivée (lien valable 3 jours)');
 }
 async function invite(e) {
   e.preventDefault(); const role = $('#vR').value;
@@ -511,6 +519,6 @@ const SITE_BU = {
     }, 'Publication supprimée.');
   },
 };
-window.BU = { ...SITE_BU, callCur, pickImg, sendImg, rec, menu, adm, client, clientMsg, setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
+window.BU = { ...SITE_BU, callCur, pickImg, sendImg, rec, menu, adm, client, clientMsg, setGrant, openExt, boot, login, logout, accept, go, copyLink, newLink, setStatus, setPay, delDept, holdInvite, addDept, stdDepts, invite, viewDoc, closeModal, mgrTeam, mgrGroup, back, ask, closeReq, groupPost, flt: setFlt, payModal, doPay, answer, setConv, send, dossierModal, sendDossier, openDm, toast };
 boot().finally(() => setTimeout(() => { const s = $('#splash'); if (s) { s.classList.add('off'); setTimeout(() => s.remove(), 500); } }, 600));
 })();
