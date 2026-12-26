@@ -469,6 +469,7 @@
       remember();
       backButton(main, true);
       isolate(main, target);
+      if (window.ADG_KPI && target.classList.contains('kpi')) ADG_KPI.show(target);
       var al = target.id === 'alj' && target.querySelector('#aljd');
       if (al && !al.dataset.depliee) { al.dataset.depliee = '1'; al.open = true; }
       if (/^b:Mes notifications/.test(open || '')) lireNotifs(target);
