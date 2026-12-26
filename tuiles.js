@@ -76,7 +76,7 @@
     'body.mk-on header .mk-bell{display:block;font-size:20px;padding:8px 14px}' +
     'body.mk-on #chFab,body.mk-on #rmFab,body.mk-on #admBack,body.mk-on #adgBell{display:none!important}' +
     'body.mk-on main{padding-bottom:28px}' +
-    'body.mk-on.mk-home main>:not(#mk):not(#alj),body.mk-on .mk-hide{position:fixed!important;left:-200vw!important;top:0!important;width:calc(100vw - 28px)!important;visibility:hidden!important;pointer-events:none!important}' +
+    'body.mk-on.mk-home main>:not(#mk),body.mk-on .mk-hide{position:fixed!important;left:-200vw!important;top:0!important;width:calc(100vw - 28px)!important;visibility:hidden!important;pointer-events:none!important}' +
     '}' +
     '#mk{margin:-14px -14px 0}' +
     '#mk .mk-band{background:var(--nv);padding:14px 14px 34px}' +
@@ -216,6 +216,11 @@
     (function walk(parent) {
       Array.prototype.forEach.call(parent.children, function (el) {
         if (/^(mk|mkBack|mkMe)$/.test(el.id) || /^(SCRIPT|STYLE|CANVAS|NAV)$/.test(el.tagName)) return;
+        if (el.id === 'alj') { // l'alerte du jour : une tuile comme les autres
+          var n = el.querySelector('#aljn');
+          if (el.querySelector('#aljd')) out.push({ id: 'b:Alerte du jour', label: 'Alerte du jour', icon: 'bell', group: P, value: '', badge: n ? n.textContent : '', el: el });
+          return;
+        }
         if (el.matches('.hello,.sig,.sec')) return;
         if (el.matches('.kpi')) return add(el, true);
         if (el.matches('.card')) return add(el, false);
@@ -464,6 +469,8 @@
       remember();
       backButton(main, true);
       isolate(main, target);
+      var al = target.id === 'alj' && target.querySelector('#aljd');
+      if (al && !al.dataset.depliee) { al.dataset.depliee = '1'; al.open = true; }
       if (/^b:Mes notifications/.test(open || '')) lireNotifs(target);
       return;
     }
