@@ -48,3 +48,53 @@
   });
   window.ADG_KPI = { show };
 })();
+
+/* La direction ADG : affecter un produit à un manager ou un ambassadeur déjà inscrit.
+   Ici (et non dans index.html) pour arriver aussi sur les téléphones qui gardent une ancienne page. */
+(function () {
+  'use strict';
+  let produits = null, charge = false;
+  window.noProjectCard = () => ''; // évite un doublon avec une page intermédiaire gardée en mémoire
+  const membres = () => [...(D.mgrs || []), ...(D.cands || []), ...(D.ambs || [])];
+
+  function poser() {
+    const main = document.querySelector('#app main');
+    if (!main || typeof me === 'undefined' || !me || me.role !== 'admin' || tab !== 'ambs') return;
+    document.getElementById('sansProduit')?.remove();
+    if (!produits) {
+      if (charge) return;
+      charge = true;
+      Promise.resolve(sb.rpc('list_projects_signup')).then(r => { charge = false; if (!r.error && r.data) { produits = r.data; poser(); } }, () => { charge = false; });
+      return;
+    }
+    const liste = membres().filter(p => !p.project_slug);
+    if (!liste.length) return;
+    const opts = produits.map(p => `<option value="${esc(p.slug)}">${esc(p.name)}</option>`).join('');
+    const bloc = document.createElement('div');
+    bloc.id = 'sansProduit';
+    bloc.innerHTML = `<div class="sec">Sans produit (${liste.length})</div><div class="card">${liste.map(p => `<div class="row"><div><b>${esc(p.full_name)}</b><br><small>${p.role === 'manager' || p.requested_role === 'manager' ? 'Manager' : 'Ambassadeur'}</small></div><select style="width:55%;margin:0" data-id="${esc(p.id)}"><option value="">— Affecter un produit —</option>${opts}</select></div>`).join('')}</div>`;
+    bloc.addEventListener('change', e => affecter(e.target));
+    // tout en haut : juste avant la première rubrique, sous « Message à l'équipe »
+    const premiere = main.querySelector('.sec');
+    if (premiere) premiere.before(bloc); else main.appendChild(bloc);
+  }
+
+  async function affecter(sel) {
+    const p = membres().find(x => x.id === sel.dataset.id), pj = produits.find(x => x.slug === sel.value);
+    if (!p || !pj) return;
+    if (!confirm('Affecter le produit « ' + pj.name + ' » à ' + p.full_name + ' ?')) { sel.value = ''; return; }
+    const { data, error } = await sb.from('profiles').update({ project_slug: pj.slug }).eq('id', p.id).select('id');
+    if (error || !data || !data.length) { sel.value = ''; return alert(error ? error.message : 'Aucune modification enregistrée.'); }
+    p.project_slug = pj.slug;
+    toast('Produit affecté');
+    poser();
+  }
+
+  const rendre = window.renderAdmin;
+  if (typeof rendre === 'function') window.renderAdmin = function () {
+    const r = rendre.apply(this, arguments);
+    try { poser(); } catch (e) { console.warn('sans produit', e); }
+    return r;
+  };
+  try { poser(); } catch (e) { /* écran pas encore prêt */ }
+})();
