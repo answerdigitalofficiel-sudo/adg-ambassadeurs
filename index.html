@@ -925,20 +925,6 @@ async function setMgr(uid) {
   toast('Manager nommé'); await refresh();
 }
 async function unsetMgr(id) { if (!confirm('Retirer le rôle de manager ?')) return; const { error } = await sb.rpc('admin_set_role', { p_user: id, p_role: 'ambassador', p_univ: null }); if (error) return alert(error.message); await refresh(); }
-function noProjectCard() {
-  const list = [...D.mgrs, ...D.cands, ...D.ambs].filter(p => !p.project_slug);
-  if (!list.length || !(D.projects || []).length) return '';
-  const opts = D.projects.map(p => `<option value="${esc(p.slug)}">${esc(p.name)}</option>`).join('');
-  return `<div class="sec">Sans produit (${list.length})</div><div class="card">${list.map(p => `<div class="row"><div><b>${esc(p.full_name)}</b><br><small>${p.role === 'manager' || p.requested_role === 'manager' ? 'Manager' : 'Ambassadeur'}</small></div><select style="width:55%;margin:0" onchange="setProject('${p.id}',this.value)"><option value="">— Affecter un produit —</option>${opts}</select></div>`).join('')}</div>`;
-}
-async function setProject(id, slug) {
-  if (!slug) return;
-  const p = [...D.mgrs, ...D.cands, ...D.ambs].find(x => x.id === id), pj = D.projects.find(x => x.slug === slug);
-  if (!confirm('Affecter le produit « ' + pj.name + ' » à ' + p.full_name + ' ?')) return renderAdmin();
-  const { data, error } = await sb.from('profiles').update({ project_slug: slug }).eq('id', id).select('id');
-  if (error || !data.length) return alert(error ? error.message : 'Aucune modification enregistrée.');
-  toast('Produit affecté'); await refresh();
-}
 async function setUniv(id, v) { const { error } = await sb.rpc('admin_set_university', { p_user: id, p_univ: v || null }); if (error) return alert(error.message); toast('Zone mise à jour'); await refresh(); }
 
 async function installApp() { if (window.AdgNative) return; location.href = (typeof DL_URL !== 'undefined' ? DL_URL : 'telecharger.html'); }
