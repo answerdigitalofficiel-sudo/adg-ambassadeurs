@@ -1,6 +1,6 @@
 // Service worker : l'application s'ouvre aussi sans connexion (coque, scripts et bibliothèques en cache).
 // Les données (Supabase) ne sont jamais mises en cache.
-const CACHE = 'adg-v4';
+const CACHE = 'adg-v5';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/logo-mark.svg'];
 // Bibliothèques externes indispensables au démarrage (sans elles la page reste blanche hors connexion)
 const CDN = [
