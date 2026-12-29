@@ -398,7 +398,6 @@ async function loadAdmin() {
   D.gset = gs.data || null; D.gprefs = gp.data || []; D.instrAll = mi.data || [];
   const hv = await sb.from('manager_handovers').select('*').in('status', ['pending', 'handed']); D.hand = hv.data || [];
   const mz = await sb.from('manager_zones').select('manager_id, university_id'); D.mz = mz.data || [];
-  const pj = await sb.rpc('list_projects_signup'); D.projects = pj.data || [];
 }
 function subAdmin() {
   const reload = async () => { await loadAdmin(); if (!document.activeElement || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) renderAdmin(); };
