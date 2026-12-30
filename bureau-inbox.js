@@ -77,3 +77,32 @@
     }).catch(function () {});
   }, 60000);
 })();
+/* Managers : messages échangés avec le DRH (migration 019), affichés au-dessus des messages du Bureau. */
+(function () {
+  var box = null, at = 0, ok = false;
+  function h(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function load() {
+    at = Date.now();
+    return sb.rpc('drh_my_thread').then(function (r) {
+      ok = !r.error && !!r.data && r.data.length > 0;
+      if (!ok) return;
+      if (!box) {
+        box = document.createElement('div'); box.className = 'card';
+        box.innerHTML = '<h2>💼 Messages du DRH</h2><div style="max-height:40vh;overflow:auto;display:flex;flex-direction:column;gap:8px"></div><textarea rows="2" placeholder="Répondre au DRH…" style="margin-top:8px"></textarea><button class="p">Envoyer</button>';
+        box.querySelector('button').onclick = function () {
+          var t = box.querySelector('textarea'), v = t.value.trim(); if (!v) return;
+          sb.rpc('drh_reply', { p_body: v }).then(function (x) { if (x.error) return alert(x.error.message); t.value = ''; load(); });
+        };
+      }
+      var l = box.children[1];
+      l.innerHTML = r.data.map(function (m) { return '<div style="max-width:88%;padding:8px 10px;border-radius:12px;border:1px solid var(--bd);align-self:' + (m.from_drh ? 'flex-start' : 'flex-end') + '"><small class="mu">' + h(m.from_drh ? m.sender_name : 'Vous') + ' · ' + new Date(m.created_at).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</small><br><span style="white-space:pre-line">' + h(m.body) + '</span></div>'; }).join('');
+      l.scrollTop = l.scrollHeight;
+    });
+  }
+  setInterval(function () {
+    var bi = document.getElementById('bi');
+    if (!bi || document.hidden || typeof me === 'undefined' || !me || me.role !== 'manager') return;
+    if (Date.now() - at > 20000) load().catch(function () {});
+    if (box && ok && box.nextSibling !== bi) bi.parentNode.insertBefore(box, bi);
+  }, 1000);
+})();
