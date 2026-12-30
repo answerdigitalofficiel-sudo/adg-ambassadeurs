@@ -2,7 +2,7 @@
    Les droits sont contrôlés par la base (migration 019). Affiché sur l'accueil du Bureau. */
 (function () {
   'use strict';
-  var me = null, info = null, D = null, SAL = null, salErr = false, C = [], thread = [], cur = null, card = null, busy = false, at = 0, msgAt = 0;
+  var me = null, info = null, D = null, SAL = null, salErr = false, C = [], card = null, busy = false, at = 0;
   var tab = 'mgr', q = '', sort = 'month', mgrF = '', open = {};
   var ST = { active: 'Actif', approved: 'Validé, à activer', submitted: 'Soumis à la direction', review: 'Dossier à vérifier', kyc: 'Dossier à envoyer', pending: 'Inscription à valider' };
   function h(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -83,69 +83,45 @@
       block('Ambassadeurs', usd(sum(am, net)), am.map(function (p, i) { return payRow(p, i + 1, p.zone || 'Sans zone'); }).join(''));
     return out;
   }
-  function bubbles() {
-    return thread.map(function (m) { return '<div class="msg' + (m.from_drh ? ' mine' : '') + '"><small>' + h(m.from_drh ? 'Vous' : m.sender_name) + ' · ' + T(m.created_at) + '</small><div style="white-space:pre-line">' + h(m.body) + '</div></div>'; }).join('') || '<p class="mu">Aucun message.</p>';
-  }
-  function contacts() {
-    var L = C.filter(function (c) { return has(c.name); });
-    var row = function (c) { return '<button class="s" style="display:block;width:100%;text-align:left;margin:4px 0" data-c="' + c.kind + ':' + c.id + '">' + h(c.name) + (c.unread ? '<span class="bd">' + c.unread + '</span>' : '') + '</button>'; };
-    var part = function (title, kind) { var l = L.filter(function (c) { return c.kind === kind; }); return '<div class="sec">' + title + ' (' + l.length + ')</div>' + (l.map(row).join('') || '<p class="mu">Personne.</p>'); };
-    return part('Responsable Commercial & Marketing', 'commercial') + part('Managers', 'manager');
+  function reach(kind, id, name, sub) {
+    return '<div class="box"><b>' + h(name) + '</b><small>' + h(sub) + '</small><div class="acts"><button class="s" data-write="' + kind + ':' + id + '">💬 Écrire</button><button class="s" data-call="' + kind + ':' + id + '" data-name="' + h(name) + '">📞 Appeler</button></div></div>';
   }
   function vMsg() {
-    if (!cur) return contacts();
-    return '<button class="s" data-back="1">← Retour</button><h2 style="margin-top:8px">' + h(cur.name) + '</h2><div class="msgs" id="drhT">' + bubbles() + '</div><textarea id="drhM" rows="2" placeholder="Écrire un message…" style="margin-top:8px"></textarea><button class="p" data-send="1">Envoyer</button>';
+    var R = { ceo: 'Président', assistant: 'Assistant de direction', dept_head: 'Responsable', dept_member: 'Membre' };
+    var B = C.filter(function (c) { return has(c.full_name + ' ' + (c.department_name || '')); }).sort(function (a, b) { return (b.bureau_role === 'ceo' ? 1 : 0) - (a.bureau_role === 'ceo' ? 1 : 0) || String(a.full_name).localeCompare(String(b.full_name), 'fr'); });
+    var M = D.managers.filter(function (m) { return m.active !== false && has(m.name + ' ' + (m.zones || '')); });
+    return '<div class="sec">Bureau (' + B.length + ')</div>' + (B.map(function (c) { return reach('member', c.id, c.full_name, (R[c.bureau_role] || '') + (c.department_name ? ' · ' + c.department_name : '')); }).join('') || '<p class="mu">Personne.</p>') +
+      '<div class="sec">Managers (' + M.length + ')</div>' + (M.map(function (m) { return reach('profile', m.id, m.name, m.zones || 'Sans zone'); }).join('') || '<p class="mu">Personne.</p>');
   }
   function list() {
     var box = card.querySelector('#drhL');
     box.innerHTML = tab === 'mgr' ? vMgr() : tab === 'amb' ? vAmb() : tab === 'pay' ? vPay() : vMsg();
-    var t = box.querySelector('#drhT'); if (t) t.scrollTop = t.scrollHeight;
     box.querySelectorAll('[data-chart]').forEach(function (c) { c.scrollLeft = c.scrollWidth; });
   }
   function draw() {
     var tabs = [['mgr', '🧑‍💼 Managers'], ['amb', '🎓 Ambassadeurs'], ['pay', '💵 À payer']];
-    if (info.drh) tabs.push(['msg', '💬 Messages' + (sum(C, function (c) { return c.unread; }) ? '<span class="bd">' + sum(C, function (c) { return c.unread; }) + '</span>' : '')]);
+    if (info.drh) tabs.push(['msg', '📞 Écrire / Appeler']);
     var all = D.ambassadors;
     var opts = tab === 'msg' || tab === 'pay' ? '' : '<select id="drhS">' + [['month', 'Trier : ventes du mois'], ['trend', 'Trier : progression'], ['total', 'Trier : ventes totales'], ['name', 'Trier : nom (A → Z)']].map(function (o) { return '<option value="' + o[0] + '"' + (sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
     var mf = tab !== 'amb' ? '' : '<select id="drhF"><option value="">Tous les managers</option>' + D.managers.map(function (m) { return '<option value="' + m.id + '"' + (mgrF === m.id ? ' selected' : '') + '>Équipe de ' + h(m.name) + '</option>'; }).join('') + '</select>';
     card.innerHTML = '<h2>💼 Ressources humaines</h2><div class="grid">' + kpi('Managers', D.managers.length) + kpi('Ambassadeurs', all.length) + kpi('Ventes du mois', sum(all, month) + ' <small>' + trend(sum(all, month), sum(all, prev)) + '</small>') + '</div><div class="acts" style="margin:10px 0">' + tabs.map(function (t) { return '<button class="' + (tab === t[0] ? 'p' : 's') + '" style="width:auto;margin:0" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-      (tab === 'msg' && cur ? '' : '<input id="drhQ" type="search" placeholder="🔎 Rechercher un nom, une zone, un manager…">') + mf + opts + '<div id="drhL"></div>';
+      '<input id="drhQ" type="search" placeholder="🔎 Rechercher un nom, une zone, un manager…">' + mf + opts + '<div id="drhL"></div>';
     var i = card.querySelector('#drhQ'); if (i) { i.value = q; i.oninput = function () { q = i.value; list(); }; }
     var s = card.querySelector('#drhS'); if (s) s.onchange = function () { sort = s.value; list(); };
     var f = card.querySelector('#drhF'); if (f) f.onchange = function () { mgrF = f.value; list(); };
     list();
   }
-  async function loadThread() {
-    if (!cur) return;
-    var k = cur, r = await window.sb.rpc('drh_thread', { p_kind: k.kind, p_id: k.id });
-    if (!r.error && cur === k) { thread = r.data || []; var t = card.querySelector('#drhT'); if (t) { t.innerHTML = bubbles(); t.scrollTop = t.scrollHeight; } }
-  }
-  async function click(e) {
-    var el = e.target.closest('[data-tab],[data-open],[data-c],[data-back],[data-send]'); if (!el) return;
+  function click(e) {
+    var el = e.target.closest('[data-tab],[data-open],[data-write],[data-call]'); if (!el) return;
     var d = el.dataset;
-    if (d.tab) { tab = d.tab; cur = null; q = ''; draw(); }
+    if (d.tab) { tab = d.tab; q = ''; draw(); }
     else if (d.open) { open[d.open] = !open[d.open]; list(); }
-    else if (d.c) { var p = d.c.split(':'); cur = C.filter(function (c) { return c.kind === p[0] && c.id === p[1]; })[0]; cur.unread = 0; thread = []; draw(); await loadThread(); }
-    else if (d.back) { cur = null; draw(); }
-    else if (d.send) {
-      var t = card.querySelector('#drhM'), v = t.value.trim(); if (!v) return;
-      el.disabled = true;
-      var r = await window.sb.rpc('drh_send', { p_kind: cur.kind, p_id: cur.id, p_body: v });
-      el.disabled = false;
-      if (r.error) return alert(r.error.message);
-      t.value = ''; await loadThread();
+    else if (d.write) { var p = d.write.split(':'); if (p[0] === 'member') window.BU.openDm(p[1]); else window.BU.openExt(p[1]); }
+    else if (d.call) {
+      var c = d.call.split(':');
+      if (!window.ADG_CALL) return alert('Les appels ne sont pas disponibles sur cet appareil.');
+      window.ADG_CALL.call(c[0] === 'member' ? { member: c[1], label: d.name } : { profile: c[1], label: d.name });
     }
-  }
-  /* Carte de la responsable Commercial & Marketing : ses échanges avec le DRH */
-  function commercialCard() {
-    card = document.createElement('div'); card.className = 'card'; card.id = 'drh';
-    card.innerHTML = '<h2>💼 Messages avec le DRH</h2><div class="msgs" id="drhT"></div><textarea id="drhM" rows="2" placeholder="Écrire au DRH…" style="margin-top:8px"></textarea><button class="p">Envoyer</button>';
-    card.querySelector('button').onclick = async function () {
-      var t = card.querySelector('#drhM'), v = t.value.trim(); if (!v) return;
-      var r = await window.sb.rpc('drh_reply', { p_body: v });
-      if (r.error) return alert(r.error.message);
-      t.value = ''; msgAt = 0;
-    };
   }
   function home() {
     var hello = document.querySelector('main#bm .hello');
@@ -159,7 +135,7 @@
   async function tick() {
     var u = window.BU_ME && window.BU_ME();
     if (!u || !window.sb || busy || document.hidden) return;
-    if (me !== u.id) { me = u.id; info = null; D = null; card = null; cur = null; SAL = null; window.ADG_DRH_ON = false; }
+    if (me !== u.id) { me = u.id; info = null; D = null; card = null; SAL = null; window.ADG_DRH_ON = false; }
     busy = true;
     try {
       if (!info) {
@@ -174,22 +150,14 @@
           var o = await window.sb.rpc('drh_overview'); if (o.error) return;
           D = o.data; at = Date.now();
           var s = await window.sb.rpc('finance_targets'); salErr = !!(s.error || !s.data); SAL = salErr ? null : s.data;
-          if (info.drh) { var c = await window.sb.rpc('drh_contacts'); C = c.data || []; }
+          if (info.drh) { var c = await window.sb.rpc('bureau_directory'); C = (c.data || []).filter(function (x) { return x.status === 'active' && x.id !== u.id; }); }
           if (!card) { card = document.createElement('div'); card.className = 'card'; card.id = 'drh'; card.style.gridColumn = '1/-1'; card.addEventListener('click', click); draw(); }
-          else if (!card.contains(document.activeElement) && !(tab === 'msg' && cur)) draw();
+          else if (!card.contains(document.activeElement)) draw();
         }
-        if (cur && Date.now() - msgAt > 15000) { msgAt = Date.now(); await loadThread(); }
         var rh = info.drh && document.getElementById('rh'); if (rh) rh.remove();
-      } else if (info.commercial) {
-        if (!card) commercialCard();
       } else return;
       main = home();
-      if (main && card && !main.contains(card)) { main.insertBefore(card, main.children[2] || null); msgAt = 0; }
-      if (info.commercial && !info.view && Date.now() - msgAt > 15000) {
-        msgAt = Date.now();
-        var m = await window.sb.rpc('drh_my_thread');
-        if (!m.error) { var t = card.querySelector('#drhT'); t.innerHTML = (m.data || []).map(function (x) { return '<div class="msg' + (x.from_drh ? '' : ' mine') + '"><small>' + h(x.from_drh ? x.sender_name : 'Vous') + ' · ' + T(x.created_at) + '</small><div style="white-space:pre-line">' + h(x.body) + '</div></div>'; }).join('') || '<p class="mu">Aucun message.</p>'; t.scrollTop = t.scrollHeight; }
-      }
+      if (main && card && !main.contains(card)) main.insertBefore(card, main.children[2] || null);
     } finally { busy = false; }
   }
   setInterval(function () { tick().catch(function () { busy = false; }); }, 1000);
