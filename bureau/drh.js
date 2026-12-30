@@ -12,8 +12,8 @@
   function fc(n) { return Math.round(+n || 0).toLocaleString('fr-FR') + ' FC'; }
   function T(d) { return new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Kinshasa' }); }
   function sum(L, f) { return L.reduce(function (a, x) { return a + (+f(x) || 0); }, 0); }
-  function month(a) { return a.m[5]; }
-  function prev(a) { return a.m[4]; }
+  function month(a) { return a.m[a.m.length - 1]; }
+  function prev(a) { return a.m[a.m.length - 2]; }
   function net(p) { return Math.max(0, (+p.usd || 0) - (+p.debt || 0)); }
   function trend(now, before) {
     var d = now - before;
@@ -21,9 +21,9 @@
   }
   function chart(vals) {
     var max = Math.max.apply(null, vals.concat([1]));
-    return '<div style="display:flex;gap:6px;align-items:flex-end;margin:8px 0 2px">' + vals.map(function (v, i) {
-      var lbl = new Date(D.months[i] + '-15T12:00:00Z').toLocaleDateString('fr-FR', { month: 'short' });
-      return '<div style="flex:1;text-align:center"><small><b>' + v + '</b></small><div style="height:' + (4 + Math.round(40 * v / max)) + 'px;background:var(--ac);border-radius:4px"></div><small class="mu">' + h(lbl) + '</small></div>';
+    return '<div data-chart="1" style="display:flex;gap:6px;align-items:flex-end;margin:8px 0 2px;overflow-x:auto">' + vals.map(function (v, i) {
+      var lbl = new Date(D.months[i] + '-15T12:00:00Z').toLocaleDateString('fr-FR', { month: 'short' }) + (vals.length > 12 ? ' ' + D.months[i].slice(2, 4) : '');
+      return '<div style="flex:1 0 34px;text-align:center"><small><b>' + v + '</b></small><div style="height:' + (4 + Math.round(40 * v / max)) + 'px;background:var(--ac);border-radius:4px"></div><small class="mu">' + h(lbl) + '</small></div>';
     }).join('') + '</div>';
   }
   function team(m) { return D.ambassadors.filter(function (a) { return m.zone_ids.indexOf(a.zone_id) >= 0; }); }
@@ -35,8 +35,8 @@
   function kpi(l, v) { return '<div class="kpi"><small>' + l + '</small><b style="font-size:18px">' + v + '</b></div>'; }
   function ambRow(a, i) {
     var k = 'a' + a.id;
-    return '<div class="box"><div data-open="' + k + '" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px"><div><b>' + i + '. ' + h(a.name || 'Sans nom') + (a.chief ? ' ⭐' : '') + '</b><small>' + h(a.zone || 'Sans zone') + ' · ' + (a.active === false ? 'Bloqué' : h(ST[a.stage] || a.stage || '')) + '</small></div><div style="text-align:right;white-space:nowrap"><b>' + month(a) + '</b> ce mois<br><small>' + trend(month(a), prev(a)) + ' ' + (open[k] ? '▴' : '▾') + '</small></div></div>' +
-      (open[k] ? chart(a.m) + '<small>7 derniers jours : ' + a.d7 + ' · Total : ' + a.total + ' vente(s)</small>' : '') + '</div>';
+    return '<div class="box"><div data-open="' + k + '" style="cursor:pointer;display:flex;justify-content:space-between;gap:8px"><div><b>' + i + '. ' + h(a.name || 'Sans nom') + (a.chief ? ' ⭐' : '') + '</b><small>Manager : <b style="display:inline">' + h(a.manager || 'aucun') + '</b></small><small>' + h(a.zone || 'Sans zone') + ' · ' + (a.active === false ? 'Bloqué' : h(ST[a.stage] || a.stage || '')) + '</small></div><div style="text-align:right;white-space:nowrap"><b>' + month(a) + '</b> ce mois<br><small>' + trend(month(a), prev(a)) + ' ' + (open[k] ? '▴' : '▾') + '</small></div></div>' +
+      (open[k] ? chart(a.m) + '<small>7 derniers jours : ' + a.d7 + ' · Total : ' + a.total + ' vente(s)' + (a.joined ? ' · Inscrit le ' + new Date(a.joined).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '') + '</small>' : '') + '</div>';
   }
   function vMgr() {
     var L = D.managers.map(function (m) {
@@ -53,7 +53,7 @@
   }
   function vAmb() {
     var m = D.managers.filter(function (x) { return x.id === mgrF; })[0];
-    var L = (m ? team(m) : D.ambassadors.slice()).filter(function (a) { return has(a.name + ' ' + (a.zone || '')); });
+    var L = (m ? team(m) : D.ambassadors.slice()).filter(function (a) { return has(a.name + ' ' + (a.zone || '') + ' ' + (a.manager || '')); });
     L.sort(sorter(sort === 'trend' ? function (a) { return month(a) - prev(a); } : sort === 'total' ? function (a) { return a.total; } : month));
     return '<p class="mu">' + L.length + ' ambassadeur(s) · touchez un nom pour voir son évolution</p>' + (L.map(function (a, i) { return ambRow(a, i + 1); }).join('') || '<p class="mu">Aucun résultat.</p>');
   }
@@ -100,6 +100,7 @@
     var box = card.querySelector('#drhL');
     box.innerHTML = tab === 'mgr' ? vMgr() : tab === 'amb' ? vAmb() : tab === 'pay' ? vPay() : vMsg();
     var t = box.querySelector('#drhT'); if (t) t.scrollTop = t.scrollHeight;
+    box.querySelectorAll('[data-chart]').forEach(function (c) { c.scrollLeft = c.scrollWidth; });
   }
   function draw() {
     var tabs = [['mgr', '🧑‍💼 Managers'], ['amb', '🎓 Ambassadeurs'], ['pay', '💵 À payer']];
@@ -108,7 +109,7 @@
     var opts = tab === 'msg' || tab === 'pay' ? '' : '<select id="drhS">' + [['month', 'Trier : ventes du mois'], ['trend', 'Trier : progression'], ['total', 'Trier : ventes totales'], ['name', 'Trier : nom (A → Z)']].map(function (o) { return '<option value="' + o[0] + '"' + (sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
     var mf = tab !== 'amb' ? '' : '<select id="drhF"><option value="">Tous les managers</option>' + D.managers.map(function (m) { return '<option value="' + m.id + '"' + (mgrF === m.id ? ' selected' : '') + '>Équipe de ' + h(m.name) + '</option>'; }).join('') + '</select>';
     card.innerHTML = '<h2>💼 Ressources humaines</h2><div class="grid">' + kpi('Managers', D.managers.length) + kpi('Ambassadeurs', all.length) + kpi('Ventes du mois', sum(all, month) + ' <small>' + trend(sum(all, month), sum(all, prev)) + '</small>') + '</div><div class="acts" style="margin:10px 0">' + tabs.map(function (t) { return '<button class="' + (tab === t[0] ? 'p' : 's') + '" style="width:auto;margin:0" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-      (tab === 'msg' && cur ? '' : '<input id="drhQ" type="search" placeholder="🔎 Rechercher un nom ou une zone…">') + mf + opts + '<div id="drhL"></div>';
+      (tab === 'msg' && cur ? '' : '<input id="drhQ" type="search" placeholder="🔎 Rechercher un nom, une zone, un manager…">') + mf + opts + '<div id="drhL"></div>';
     var i = card.querySelector('#drhQ'); if (i) { i.value = q; i.oninput = function () { q = i.value; list(); }; }
     var s = card.querySelector('#drhS'); if (s) s.onchange = function () { sort = s.value; list(); };
     var f = card.querySelector('#drhF'); if (f) f.onchange = function () { mgrF = f.value; list(); };
