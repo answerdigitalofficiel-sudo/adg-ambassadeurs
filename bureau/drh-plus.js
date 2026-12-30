@@ -98,7 +98,7 @@
     f.querySelector('button.p').onclick = async function () {
       var when = f.querySelector('#dpAt'), b = this; b.disabled = true;
       try {
-        if (d.mgr) await call('drh_send', { p_kind: 'manager', p_id: d.mgr, p_body: ta.value });
+        if (d.mgr) await call('bureau_ext_send', { p_profile: d.mgr, p_body: ta.value });
         else await call('drh_propose', { p_kind: d.form, p_person: d.id || null, p_name: d.name, p_detail: ta.value, p_at: when && when.value ? new Date(when.value + ':00+01:00').toISOString() : null });
         f.innerHTML = '<p class="box">✅ Envoyé.</p>'; await load(); list();
       } catch (e) { b.disabled = false; alert(e.message); }
