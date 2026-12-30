@@ -3,6 +3,7 @@
 (function () {
   /* Espace DRH (bureau/drh.js) : il remplace cette tuile pour le DRH. */
   var sc = document.createElement('script'); sc.src = 'drh.js?v=2'; document.body.appendChild(sc);
+  var sp = document.createElement('script'); sp.src = 'drh-plus.js?v=1'; document.body.appendChild(sp);
   var data = null, busy = false, denied = null, q = '', last = 0, card = null;
   var ST = { active: 'Actif', approved: 'Validé, à activer', submitted: 'Soumis à la direction', review: 'Dossier à vérifier', kyc: 'Dossier à envoyer', pending: 'Inscription à valider' };
   var RANK = ['active', 'approved', 'submitted', 'review', 'kyc', 'pending'];
