@@ -1,6 +1,8 @@
 /* Tuile RH : managers et ambassadeurs classés par équipe. L'accès est contrôlé par la base (bureau_rh_equipes).
    bureau.js est isolé : seuls window.sb et window.BU_ME sont accessibles d'ici. */
 (function () {
+  /* Espace DRH (bureau/drh.js) : il remplace cette tuile pour le DRH et la direction. */
+  var sc = document.createElement('script'); sc.src = 'drh.js?v=1'; document.body.appendChild(sc);
   var data = null, busy = false, denied = null, q = '', last = 0, card = null;
   var ST = { active: 'Actif', approved: 'Validé, à activer', submitted: 'Soumis à la direction', review: 'Dossier à vérifier', kyc: 'Dossier à envoyer', pending: 'Inscription à valider' };
   var RANK = ['active', 'approved', 'submitted', 'review', 'kyc', 'pending'];
@@ -42,6 +44,7 @@
   }
   async function tick() {
     var me = window.BU_ME && window.BU_ME();
+    if (window.ADG_DRH_ON) return;
     if (!me || !window.sb || denied === me.id || busy || !home()) return;
     if (!data || Date.now() - last > 120000) {
       busy = true;
