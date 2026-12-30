@@ -14,7 +14,7 @@
   const ME = () => { try { return me; } catch (e) { return null; } };
   const SB = () => { try { return sb; } catch (e) { return null; } };
   const eligible = m => !!m && m.active !== false && (m.role === 'admin' || m.role === 'manager' || (m.role === 'ambassador' && m.stage === 'active' && !!m.university_id));
-  const poste = p => p.role === 'bureau' ? 'Bureau' : p.role === 'admin' ? 'Direct Joseph' : p.role === 'manager' ? 'Manager' : p.is_chief ? 'Ambassadeur en chef' : 'Ambassadeur';
+  const poste = p => p.role === 'bureau' ? 'Bureau' : p.role === 'admin' ? 'Directeur Joseph' : p.role === 'manager' ? 'Manager' : p.is_chief ? 'Ambassadeur en chef' : 'Ambassadeur';
   const keyOf = m => m.key ? m.key : (m.univ_id ? 'g:' + m.univ_id : 'u:' + (m.sender_id === ME().id ? m.recipient_id : m.sender_id));
   const hm = d => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const dk = d => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
@@ -127,7 +127,7 @@
   /* ---------- Liste des conversations ---------- */
   function catOf(p) {
     const u = ME();
-    if (p.role === 'admin') return [1, 'Direct Joseph'];
+    if (p.role === 'admin') return [1, 'Directeur Joseph'];
     if (p.role === 'manager') return u.role === 'admin' ? [2, 'Managers'] : (u.role === 'ambassador' ? [2, 'Mon manager'] : [4, 'Autres managers']);
     return [3, u.role === 'admin' ? 'Ambassadeurs' : 'Mon équipe'];
   }
@@ -292,7 +292,7 @@
   }
   function announce(m, rec, quiet) {
     if (!S.by[m.sender_id]) {
-      if (m.sender_role === 'admin') { const en = { id: m.sender_id, full_name: m.sender_name || 'Direct Joseph', role: 'admin', is_chief: false, university_name: '', can_write: false }; S.by[en.id] = en; S.dir.push(en); }
+      if (m.sender_role === 'admin') { const en = { id: m.sender_id, full_name: m.sender_name || 'Directeur Joseph', role: 'admin', is_chief: false, university_name: '', can_write: false }; S.by[en.id] = en; S.dir.push(en); }
       else loadDir();
     }
     const ad = adapt(rec);
