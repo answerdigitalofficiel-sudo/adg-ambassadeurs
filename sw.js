@@ -1,6 +1,6 @@
 // Service worker : l'application s'ouvre aussi sans connexion (coque, scripts et bibliothèques en cache).
 // Les données (Supabase) ne sont jamais mises en cache.
-const CACHE = 'adg-v6';
+const CACHE = 'adg-v7';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/logo-mark.svg'];
 // Bibliothèques externes indispensables au démarrage (sans elles la page reste blanche hors connexion)
 const CDN = [
@@ -9,6 +9,7 @@ const CDN = [
   'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'
 ];
 const SLOW_MS = 5000; // réseau trop lent : on affiche la copie en cache, la mise à jour continue en arrière-plan
+const PAGE_SLOW_MS = 45000; // la page elle-même : on attend la version à jour, sinon le téléphone reste bloqué sur une ancienne
 
 // Adresses absolues, résolues depuis la racine du site (là où se trouve ce fichier)
 const BASE = (self.registration && self.registration.scope) || (location.origin + '/');
@@ -45,11 +46,13 @@ function offlinePage(req) {
   return Response.error();
 }
 
-function networkFirst(req) {
+function networkFirst(e) {
+  const req = e.request;
   const net = fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok && r.status === 200) store(req, r.clone()); return r; });
   return caches.match(req, { ignoreSearch: req.mode === 'navigate' }).then(hit => {
     if (!hit) return net.catch(() => offlinePage(req));
-    return Promise.race([net.catch(() => hit), new Promise(res => setTimeout(() => res(hit), SLOW_MS))]);
+    e.waitUntil(net.catch(() => {})); // laisse le téléchargement se terminer et remplacer l'ancienne copie
+    return Promise.race([net.catch(() => hit), new Promise(res => setTimeout(() => res(hit), req.mode === 'navigate' ? PAGE_SLOW_MS : SLOW_MS))]);
   });
 }
 
@@ -70,7 +73,7 @@ self.addEventListener('fetch', e => {
   if (CDN.includes(req.url)) return e.respondWith(cdnCached(e));
   if (u.origin !== location.origin) return;
   if (u.pathname.indexOf('/downloads/') === 0) return; // l'APK n'est pas mis en cache
-  e.respondWith(networkFirst(req));
+  e.respondWith(networkFirst(e));
 });
 
 /* ---------- Notifications push (comme WhatsApp : écran éteint, application fermée) ---------- */
