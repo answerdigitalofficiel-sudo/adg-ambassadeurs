@@ -143,18 +143,19 @@ do $$ begin
   end if;
 end $$;
 
--- Ouvrir au DRH la lecture des salaires (FC) déjà calculés pour le département Finances
-do $$ declare f record; d text; n text; begin
-  for f in select oid from pg_proc where proname = 'finance_targets' and pronamespace = 'public'::regnamespace loop
-    d := pg_get_functiondef(f.oid);
-    if d like '%bureau_is_drh%' then continue; end if;
-    n := regexp_replace(d, '(public\.)?bureau_in_kind\(\s*''finance''(::text)?\s*\)', '(public.bureau_in_kind(''finance'') or public.bureau_is_drh())', 'g');
-    if n <> d then execute n; end if;
-  end loop;
+-- Appliqué en production le 2026-12-30 (migration bureau_019_drh).
+-- Salaires (FC) ouverts au DRH ; numéros des ambassadeurs retirés de l'ancienne liste RH (sauf direction).
+do $$ declare d text; n text; begin
+  d := pg_get_functiondef('public.finance_targets()'::regprocedure);
+  if d not like '%bureau_is_drh%' then
+    n := replace(d, 'and d.kind = ''finance'')) then', 'and d.kind = ''finance'') or public.bureau_is_drh()) then');
+    if n = d then raise exception 'finance_targets : motif introuvable'; end if;
+    execute n;
+  end if;
+  d := pg_get_functiondef('public.bureau_rh_equipes()'::regprocedure);
+  if d not like '%bureau_is_direction%' then
+    n := replace(d, '''tel'', p.phone,', '''tel'', case when p.role = ''ambassador'' and not public.bureau_is_direction() then null else p.phone end,');
+    if n = d then raise exception 'bureau_rh_equipes : motif introuvable'; end if;
+    execute n;
+  end if;
 end $$;
-
--- Compte rendu (à m'envoyer en capture si « salaires_ouverts » vaut false)
-select (select string_agg(name, ', ') from public.bureau_departments where name ~* '(\mdrh\M|\mrh\M|ressources? +humaines?)') as departement_drh,
-  exists (select 1 from pg_proc where proname = 'finance_targets' and prosrc like '%bureau_is_drh%') as salaires_ouverts,
-  case when exists (select 1 from pg_proc where proname = 'finance_targets' and prosrc like '%bureau_is_drh%') then null
-       else (select prosrc from pg_proc where proname = 'finance_targets' limit 1) end as code_a_m_envoyer;
