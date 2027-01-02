@@ -1,8 +1,10 @@
-/* ADG Bureau — onglet « Cahier numérique » : directeur général, Responsable commercial et service client. Lecture seule. */
+/* ADG Bureau — onglet « Cahier numérique » : directeur général, Responsable commercial et service client. Lecture seule.
+   Sur téléphone : une tuile à l'accueil ouvre le cahier en plein écran. */
 (function () {
   'use strict';
   var URL_ = 'https://pivaqcvrzwxplqtznliw.supabase.co', KEY = 'sb_publishable_lwRsH1twnatjAE3Arm7Ydw_WpBwrj1b';
   var ok = false, qui = null, data = null, univ = {}, ouvert = false, f = { q: '', u: '', p: '' };
+  var mobile = window.matchMedia('(max-width:1023px)');
   var NOMS = { questions: 'Questions', cartes: 'Cartes', completer: 'Compléter les notes', lecon: 'Leçons complètes', structure: 'Mise en forme', langue: 'Langues', revision: 'Révisions', exam: 'Examens', semaine: 'Bilan de semaine', resume: 'Résumés', audio: 'Audio (min)', scans: 'Scans', index: 'Index', ia: 'Aide IA', enrichir: 'Enrichissement', demandes: 'Demandes' };
   var E = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
   var fc = function (n) { return Math.round(n || 0).toLocaleString('fr-FR') + ' FC'; };
@@ -12,7 +14,8 @@
   var nomU = function (x) { return x.code ? (univ[x.code] || 'Code inconnu') : 'Sans code'; };
 
   var css = document.createElement('style');
-  css.textContent = '.cnx{grid-column:1/-1;min-width:0}.cnx .bar{height:7px;border-radius:7px;background:var(--bd);margin:3px 0 9px}.cnx .bar i{display:block;height:7px;border-radius:7px;background:var(--ac)}.cnx details{border-bottom:1px solid var(--bd);padding:10px 0}.cnx summary{cursor:pointer;overflow-wrap:anywhere}.cnx .f{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}';
+  css.textContent = '.cnx{grid-column:1/-1;min-width:0}.cnx .bar{height:7px;border-radius:7px;background:var(--bd);margin:3px 0 9px}.cnx .bar i{display:block;height:7px;border-radius:7px;background:var(--ac)}.cnx details{border-bottom:1px solid var(--bd);padding:10px 0}.cnx summary{cursor:pointer;overflow-wrap:anywhere}.cnx .f{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}' +
+    '#cnFull{position:fixed;inset:0;z-index:25;overflow:auto;background:var(--bg);color:var(--tx);padding:14px 14px 40px}';
   document.head.appendChild(css);
 
   function barre(titre, u, m, k) {
@@ -51,10 +54,7 @@
     remplir();
   }
 
-  async function ouvrir() {
-    var d = document.getElementById('bdrop'); if (d) d.remove();
-    BU.go('home');
-    var old = document.getElementById('bm'), m = old.cloneNode(false); old.replaceWith(m); ouvert = true; boutons();
+  async function charger(m) {
     m.innerHTML = '<p class="mu">Chargement…</p>';
     try {
       var s = (await sb.auth.getSession()).data.session;
@@ -62,19 +62,59 @@
       var j = await r.json(); if (!r.ok) throw new Error(j.message);
       var a = await sb.rpc('list_ambassadors_by_univ');
       (a.data || []).forEach(function (x) { univ[String(x.code).toUpperCase()] = x.university; });
+      if (!m.isConnected) return;
       data = j; dessiner(m);
     } catch (e) {
       m.innerHTML = '<div class="card"><p class="err">' + (e.message === 'acces_refuse' ? 'Accès réservé au directeur général, au Responsable commercial et au service client.' : 'Chargement impossible. Vérifiez la connexion et réessayez.') + '</p></div>';
     }
   }
 
+  function ouvrir() {
+    var d = document.getElementById('bdrop'); if (d) d.remove();
+    BU.go('home');
+    var old = document.getElementById('bm'), m = old.cloneNode(false); old.replaceWith(m); ouvert = true; boutons();
+    charger(m);
+  }
+
+  /* Téléphone : écran séparé, sans toucher à l'accueil en tuiles. */
+  function fermer() { var o = document.getElementById('cnFull'); if (o) o.remove(); }
+  function ouvrirMobile() {
+    if (document.getElementById('cnFull')) return;
+    var o = document.createElement('div'); o.id = 'cnFull';
+    o.innerHTML = '<button type="button" class="s" style="margin-bottom:10px">‹ Accueil</button><div></div>';
+    o.firstChild.onclick = function () { history.back(); };
+    document.body.appendChild(o);
+    history.pushState({ cn: 1 }, '');
+    charger(o.lastChild);
+  }
+  window.addEventListener('popstate', fermer);
+
+  function tuile() {
+    var box = document.getElementById('mk');
+    if (!box || box.querySelector('[data-mk="cn"]')) return;
+    var list = box.querySelector('.mk-list');
+    if (!list) return;
+    var card = Array.prototype.filter.call(list.querySelectorAll('.mk-card'), function (c) { var h = c.querySelector('h3'); return h && h.textContent === 'Gestion'; })[0];
+    if (!card) {
+      card = document.createElement('section'); card.className = 'mk-card';
+      card.innerHTML = '<h3>Gestion</h3><div class="mk-grid"></div>';
+      list.insertBefore(card, list.querySelector('.mk-none'));
+    }
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'mk-t'; b.setAttribute('data-mk', 'cn');
+    b.innerHTML = '<span class="mk-i"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14"/></svg></span><span>Cahier numérique</span>';
+    b.onclick = ouvrirMobile;
+    card.querySelector('.mk-grid').appendChild(b);
+  }
+
   function boutons() {
     if (!ok) return;
+    tuile();
     [document.querySelector('nav'), document.getElementById('bdrop')].forEach(function (z) {
       if (!z) return;
       var b = z.querySelector('[data-cn]');
       if (!b) {
-        b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-cn', ''); b.textContent = '📓 Cahier numérique'; b.onclick = ouvrir;
+        b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-cn', ''); b.textContent = '📓 Cahier numérique';
+        b.onclick = function () { if (mobile.matches) { var d = document.getElementById('bdrop'); if (d) d.remove(); ouvrirMobile(); } else ouvrir(); };
         var ref = z.id === 'bdrop' ? z.querySelector('.dh:nth-of-type(2)') : null; z.insertBefore(b, ref);
       }
       if (ouvert) Array.prototype.forEach.call(z.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
@@ -82,7 +122,7 @@
   }
   async function droit() {
     var me = window.BU_ME && window.BU && (function () { try { return BU_ME(); } catch (e) { return null; } })();
-    if (!me) { ok = false; qui = null; return; }
+    if (!me) { ok = false; qui = null; fermer(); return; }
     if (qui === me.id) return;
     qui = me.id; ok = me.bureau_role === 'ceo';
     if (!ok && me.department_id) {
