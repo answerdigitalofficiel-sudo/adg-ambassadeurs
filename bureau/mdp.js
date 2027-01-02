@@ -32,3 +32,6 @@
   setInterval(run, 30000);
   run();
 })();
+
+/* Onglet « Cahier numérique » */
+(function () { var s = document.createElement('script'); s.src = 'cahier.js?v=1'; document.body.appendChild(s); })();
